@@ -25,11 +25,10 @@ h1{color:var(--g)}
 h1{font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800}
 .study{color:var(--mute);font-size:15px}
 .rail{display:grid;grid-template-columns:repeat(8,minmax(128px,1fr));gap:6px;overflow-x:auto;padding:0 0 14px}
-.rail button{width:100%;line-height:1.3;font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;border-radius:6px;cursor:pointer;min-height:44px;text-align:left}
+.rail button{width:100%;line-height:1.3;font:inherit;font-size:14px;border:2px solid var(--g);background:var(--bg);color:var(--ink);padding:8px 12px;border-radius:6px;cursor:pointer;min-height:44px;text-align:left}
 .rail button b{display:block;font-size:13px;color:var(--mute);font-weight:500}
 .rail button[aria-current=true]{background:var(--g);color:var(--gtext);border-color:var(--g)}
 .rail button[aria-current=true] b{color:var(--gtext)}
-.rail .live{border-color:var(--g);border-width:2px}
 button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--g);outline-offset:2px}
 main{padding:22px 0 40px}
 h2{font-size:28px;line-height:1.1;letter-spacing:-.02em;margin:0 0 4px}
@@ -109,29 +108,18 @@ select,.ver{font:inherit;font-size:15px;border:1px solid var(--line);border-radi
 <main class="wrap">
   <section id="s5">
     <h2>Efficacy and safety results</h2>
-    <p class="lede">AI writes the words. Every number comes from a TFL cell: click it to see the source.</p>
     <div class="grid">
       <div>
-        <div class="tabs" role="tablist">
-          <button role="tab" id="tab-draft" aria-selected="true">Draft with Copilot</button>
-          <button role="tab" id="tab-check" aria-selected="false">Check a writer's draft</button>
-        </div>
         <div id="pane-draft">
           <div class="bar">
-            <button class="btn" id="go">Draft results with Copilot</button>
-            <button class="btn ghost" id="send" disabled>Send to Biostatistician review</button>
+            <button class="btn" id="go">Copilot draft</button>
+            <button class="btn ghost" id="send" disabled>Send to Biostatistician</button>
             <span class="status" id="stat">No draft yet</span>
           </div>
           <label for="steer" class="note">Instruction (optional)</label>
           <input type="text" id="steer" placeholder="e.g. keep it brief">
           <p class="note" id="mode"></p>
           <div id="paras"></div>
-        </div>
-        <div id="pane-check" class="hide">
-          <p class="note">Every number checked against the TFLs. No AI.</p>
-          <textarea id="human" rows="6">The LS mean change from baseline in seated SBP at Week 12 was −12.6 mmHg with Veltarin and −4.6 mmHg with placebo (difference −8.5 mmHg; 95% CI −10.4, −6.6; p<0.001). Dizziness was reported by 17 (7.4%) patients on Veltarin and 6 (2.5%) on placebo.</textarea>
-          <div class="bar" style="margin-top:10px"><button class="btn" id="chk">Check against TFLs</button></div>
-          <div class="para" id="chkout"><span class="note">Results appear here</span></div>
         </div>
       </div>
       <aside class="panel">
@@ -192,11 +180,17 @@ function checkHuman(text){const f=[];const bad=strays(text).filter(n=>!NUMS.has(
 function flagsHTML(f){return f.length?`<ul class="flags">${f.map(([k,m])=>`<li class="${k}">${esc(m)}</li>`).join("")}</ul>`:`<p class="note" style="margin:8px 0 0">No flags.</p>`}
 function renderParas(){const P=st.paras;$("paras").innerHTML=P.map((p,i)=>{const f=p.human?checkHuman(p.text):checkAI(p.text);p.fix=f.some(x=>x[0]==="fix");
  const body=p.editing?`<textarea id="ed${i}" rows="5">${esc(p.human?p.text:plain(p.text))}</textarea>`:`<div>${p.human?markNums(p.text,true):render(p.text)}</div>`;
- const tag=p.human?"Edited by writer":"AI draft";const s=p.state==="acc"?"Accepted":p.state==="rej"?"Rejected":"Pending review";
- return `<div class="para ${p.state||""}"><div class="sec"><span>${esc(p.section)}</span><span class="tag">${tag}</span><span class="tag">${s}</span></div>${body}${flagsHTML(f)}<div class="acts">${p.editing?`<button class="btn sm" data-a="save" data-i="${i}">Save edit</button>`:`<button class="btn sm" data-a="acc" data-i="${i}">Accept</button><button class="btn sm ghost" data-a="edit" data-i="${i}">Edit</button><button class="btn sm ghost" data-a="rej" data-i="${i}">Reject</button>`}</div></div>`}).join("");
- const done=P.length&&P.every(p=>p.state);const blocked=P.some(p=>p.state==="acc"&&p.fix);
- $("send").disabled=!done||blocked||st.sent;
- $("stat").textContent=st.sent?"With Biostatistician":!P.length?"No draft yet":blocked?"Fix red flags before review":done?"Ready for Biostatistician review":`${P.filter(p=>!p.state).length} to review`}
+ const tag=p.human?"Edited by writer":"AI draft";const s={acc:"Accepted",rej:"Rejected",review:"With Biostatistician",approved:"Approved",changes:"Changes requested"}[p.state]||"Pending writer";
+ const locked=p.state==="review"||p.state==="approved";
+ const cm=p.state==="changes"&&p.comment?`<p class="note" style="margin:8px 0 0"><b>Biostatistician:</b> ${esc(p.comment)}</p>`:"";
+ const rv=p.state==="review"?`<div class="panel" style="margin-top:10px;padding:12px"><b style="font-size:14px">Biostatistician review</b><br><label class="note" for="cm5-${i}">Comment (needed to request changes)</label><input type="text" id="cm5-${i}" placeholder="e.g. report LS means with SE">${p.err?'<p class="note" style="color:var(--bad);margin:4px 0 0">Add a comment to request changes</p>':""}<div class="acts"><button class="btn sm" data-a="ok" data-i="${i}">Approve</button><button class="btn sm ghost" data-a="chg" data-i="${i}">Request changes</button></div></div>`:"";
+ const acts=locked?"":p.editing?`<button class="btn sm" data-a="save" data-i="${i}">Save edit</button>`:`<button class="btn sm" data-a="acc" data-i="${i}">Accept</button><button class="btn sm ghost" data-a="edit" data-i="${i}">Edit</button><button class="btn sm ghost" data-a="rej" data-i="${i}">Reject</button>`;
+ return `<div class="para ${p.state==="approved"?"acc":p.state==="acc"?"acc":p.state==="rej"?"rej":""}"><div class="sec"><span>${esc(p.section)}</span><span class="tag">${tag}</span><span class="tag">${s}</span></div>${body}${cm}${flagsHTML(f)}${rv}<div class="acts">${acts}</div></div>`}).join("");
+ const live=P.filter(p=>p.state!=="rej"),inRev=P.some(p=>p.state==="review"),allOk=live.length&&live.every(p=>p.state==="approved");
+ const decided=P.length&&P.every(p=>["acc","rej","approved"].includes(p.state)),blocked=P.some(p=>p.state==="acc"&&p.fix);
+ $("send").disabled=!decided||blocked||inRev||allOk||!P.some(p=>p.state==="acc");
+ if(st.released)$("go").disabled=inRev||allOk;
+ $("stat").textContent=!P.length?"No draft yet":allOk?"Approved by Biostatistician":inRev?"With Biostatistician":P.some(p=>p.state==="changes")?"Changes requested":blocked?"Fix red flags before review":decided?"Ready to send":`${P.filter(p=>!["acc","rej","approved"].includes(p.state)).length} to review`}
 function renderSrc(){$("srcTabs").innerHTML=[...T.map(t=>t.id),"SAR"].map(id=>`<button role="tab" data-s="${id}" aria-selected="${st.src===id}">${id==="SAR"?"SAR":"Table "+id}</button>`).join("");
  if(st.src==="SAR"){$("src").innerHTML=`<p style="font-size:15px">${esc(SAR)}</p>`;return}
  const t=T.find(x=>x.id===st.src);$("src").innerHTML=`<p style="font-weight:700;font-size:14px;margin:0 0 6px">Table ${esc(t.id)}. ${esc(t.title)}</p><div class="scroll"><table><thead><tr>${t.head.map((h,i)=>`<th class="${i?"n":""}">${esc(h)}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map((c,i)=>i?`<td class="n">${esc(c).replace(/\{([^}]+)\}/g,(a,id)=>`<span class="cell" id="cell-${esc(id)}">${esc(C[id])}</span>`)}</td>`:`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
@@ -224,30 +218,29 @@ function load(list,who){st.paras=list.map(p=>({...p,state:"",human:false}));st.s
 async function draft(){if(!st.released){gate5();return}const b=$("go");b.disabled=true;b.textContent="Drafting…";$("mode").textContent="";
  try{if(!sample)throw {code:"none"};const r=await sample(prompt(),{modelTier:"default"});load(parse(r.text),"Copilot (Claude)");$("mode").textContent="Live draft · Claude"}
  catch(e){load(EXAMPLE,"Copilot (recorded example)");$("mode").textContent="Recorded example (live AI unavailable here)"}
- b.disabled=false;b.textContent="Redraft with Copilot"}
+ b.disabled=false;b.textContent="Redraft"}
 $("go").addEventListener("click",draft);
 $("paras").addEventListener("click",e=>{const n=e.target.closest(".num");if(n){jump(n.dataset.c);return}
  const a=e.target.closest("[data-a]");if(!a)return;const i=+a.dataset.i,p=st.paras[i],k=a.dataset.a;
- if(k==="acc"){p.state="acc";log("Writer",`Accepted ${p.section}`)}
- if(k==="rej"){p.state="rej";log("Writer",`Rejected ${p.section}`)}
+ if(k==="acc"){p.state="acc";log("Medical Writer",`Accepted ${p.section}`)}
+ if(k==="rej"){p.state="rej";log("Medical Writer",`Rejected ${p.section}`)}
  if(k==="edit"){p.editing=true}
- if(k==="save"){p.text=$("ed"+i).value;p.human=true;p.editing=false;p.state="";log("Writer",`Edited ${p.section}; numbers rechecked against TFLs`)}
+ if(k==="save"){p.text=$("ed"+i).value;p.human=true;p.editing=false;p.state="";log("Medical Writer",`Edited ${p.section}; numbers rechecked against TFLs`)}
+ if(k==="ok"){p.state="approved";p.err=false;log("Biostatistician",`Approved ${p.section}`);const L=st.paras.filter(x=>x.state!=="rej");if(L.every(x=>x.state==="approved"))log("System","Results sections approved; ready for Stage 6")}
+ if(k==="chg"){const c=$("cm5-"+i).value.trim();if(!c)p.err=true;else{p.err=false;p.state="changes";p.comment=c;log("Biostatistician",`Requested changes to ${p.section}: ${c}`)}}
  renderParas()});
-$("send").addEventListener("click",()=>{st.sent=true;log("Writer","Sent accepted paragraphs to Biostatistician review; sign-off required before Stage 6");renderParas()});
+$("send").addEventListener("click",()=>{const S5=st.paras.filter(p=>p.state==="acc");S5.forEach(p=>{p.state="review";p.comment=""});log("Medical Writer",`Sent ${S5.length} paragraph(s) to Biostatistician for approval`);renderParas()});
 $("srcTabs").addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(b){st.src=b.dataset.s;renderSrc()}});
-const tabs=[["tab-draft","pane-draft"],["tab-check","pane-check"]];
-tabs.forEach(([t,p])=>$(t).addEventListener("click",()=>tabs.forEach(([t2,p2])=>{$(t2).setAttribute("aria-selected",t2===t);$(p2).classList.toggle("hide",t2!==t)})));
-$("chk").addEventListener("click",()=>{const t=$("human").value;$("chkout").innerHTML=`<div>${markNums(t,true)}</div>${flagsHTML(checkHuman(t))}`;log("Copilot check","Checked a writer's draft against the TFLs (rule-based, no AI)")});
 const S=[
 ["Source documents","Medical Writer","",["✓ Tags type and version, flags duplicates and gaps","Guardrail: confidentiality confirmed before upload"]],
 ["CSR shell","Medical Writer","",["✓ Builds the shell and maps sources to sections","Guardrail: only approved, current templates","✕ Doesn't decide content scope"]],
 ["Methods and study information","Medical Writer","",["✓ Drafts §5–9 from protocol and SAP, every sentence sourced","Guardrail: every number must match its cited source","Guardrail: Biostatistician approval before moving on"]],
 ["Statistical outputs (TFLs and SAR)","Biostatistician","",["✕ Never generates or edits TFLs or numbers","✓ Reads released TFLs to link text to cells","Guardrail: only locked, released versions reach drafting"]],
 null,
-["Synopsis and conclusions","Medical Writer",`<div class="lane"><div class="para"><h3>Findings digest</h3><p>Primary difference in SBP: −8.5 mmHg (95% CI −10.4, −6.6). Both key secondary endpoints reported within the testing sequence. Dizziness: 7.1% vs 2.5%.</p></div><div class="para"><h3>Conclusions</h3><p class="note">Writer only</p><textarea rows="4" placeholder="Writer's conclusions" id="concl"></textarea></div></div>`,["✓ Summarises findings","✕ Conclusions stay human"]],
-["Review and QC","Review team",`<div class="scroll"><table><thead><tr><th>Comment</th><th>From</th><th>Status</th></tr></thead><tbody><tr><td>§12.2: dizziness % differs from Table 14.3.2</td><td>Copilot check</td><td>Open</td></tr><tr><td>Use LS means, not raw means, in §11.4.1</td><td>Biostatistician</td><td>Open</td></tr><tr><td>Add the multiplicity statement to §11.4.1.3</td><td>Regulatory Affairs</td><td>Resolved</td></tr></tbody></table></div>`,["✓ Flags inconsistencies","Guardrail: Biostatistician sign-off; no AI approvals"]],
-["Sign-off and handover","Medical Writer",`<div class="scroll"><table><thead><tr><th>Completeness check (ICH E3 §1–16)</th><th>Status</th></tr></thead><tbody><tr><td>All sections present</td><td>Complete</td></tr><tr><td>§15 reference list</td><td><b>1 broken cross-reference</b></td></tr><tr><td>§16.1.5 signatures</td><td><b>Awaiting sponsor medical officer</b></td></tr></tbody></table></div><div class="bar" style="margin-top:12px"><button class="btn" disabled>Hand over to Regulatory Affairs</button><span class="note">After signatures</span></div>`,["✓ Checks completeness","✕ Signatures stay human"]]];
-function renderRail(){$("rail").innerHTML=S.map((s,i)=>{const n=i+1,name=s?s[0]:"Efficacy and safety results";return `<button data-n="${n}" aria-current="${st.stage===n}" class="${n===5?"live":""}"><b>Stage ${n}${n===5?" · live AI":""}</b>${esc(name)}</button>`}).join("")}
+["Synopsis and conclusions","Medical Writer","",["✓ Summarises findings from the results","✕ Conclusions are written by the writer","Guardrail: numbers in conclusions checked against TFLs","Guardrail: Clinical Development review required"]],
+["Review and QC","Review team","",["✓ Checks numbers and references across the whole CSR","✓ Groups comments and flags conflicts","Guardrail: AI-drafted text stays marked for every reviewer","✕ No AI approvals: humans resolve every item"]],
+["Sign-off and handover","Medical Writer","",["✓ Checks completeness before handover","Guardrail: sign-off unlocks only after Review and QC is complete","✕ No AI approvals: all four reviewers sign off"]]];
+function renderRail(){$("rail").innerHTML=S.map((s,i)=>{const n=i+1,name=s?s[0]:"Efficacy and safety results";return `<button data-n="${n}" aria-current="${st.stage===n}"><b>Stage ${n}</b>${esc(name)}</button>`}).join("")}
 const TYPES=["Protocol","Protocol amendment","SAP","TFL package","Statistical Analysis Report","Sample CRF","Other"];
 const REQ=["Protocol","SAP","TFL package","Statistical Analysis Report","Sample CRF"];
 st.files=[];st.conf=false;st.req=new Set();let fid=0;
@@ -384,11 +377,75 @@ $("other").addEventListener("click",e=>{if(st.stage!==4)return;const b=e.target.
  if(b.dataset.t4){st.t4=b.dataset.t4;stage4()}
  else if(b.dataset.rel4){st.released=true;const [tfl,sar]=pkg4();log("Biostatistician",`Released ${tfl[0]} (${tfl[1]}) and ${sar[0]} (${sar[1]}) for results drafting`);stage4()}});
 function gate5(){const g=$("go");if(!st.released){g.disabled=true;$("mode").textContent="Waiting for the Biostatistician to release TFLs in Stage 4"}else{g.disabled=false;if(/Waiting for the Biostatistician/.test($("mode").textContent))$("mode").textContent=""}}
+const DIG=["Primary: SBP change from baseline at Week 12 was [[sbp.lsm.v]] vs [[sbp.lsm.p]] mmHg; difference [[sbp.diff]] mmHg (95% CI [[sbp.lcl]], [[sbp.ucl]]).","Key secondary: DBP difference [[dbp.diff]] mmHg; SBP below 140 mmHg in [[ctl.v.pct]]% vs [[ctl.p.pct]]%.","Exploratory: Week 4 office SBP difference [[wk4.diff]] mmHg, nominal p, below the SAP's 5 mmHg relevance threshold.","Safety: any TEAE [[ae.any.v.pct]]% vs [[ae.any.p.pct]]%; dizziness [[dizz.v.pct]]% vs [[dizz.p.pct]]%; no deaths."];
+const chips=t=>esc(t).replace(/\[\[([^\]]+)\]\]/g,(a,k)=>`<span class="num">${esc(C[k.trim()]??a)}</span>`);
+st.s6={text:"",status:"",comment:"",err:false};
+function stage6(){const s=st.s6,locked=s.status==="review"||s.status==="approved";
+ const f=s.text.trim()?checkHuman(s.text).filter(x=>x[0]==="fix"):[];
+ const tag={"":"Writer drafting",review:"With Clinical Development",approved:"Approved",changes:"Changes requested"}[s.status];
+ const lede=s.status==="approved"?"Approved by Clinical Development":s.status==="review"?"With Clinical Development for review":s.status==="changes"?"Changes requested by Clinical Development":"Writer drafts conclusions from the findings";
+ const editor=locked?`<p style="margin:0;white-space:pre-wrap">${esc(s.text)}</p>`:`<label class="note" for="concl6">Writer only. Copilot does not draft conclusions.</label><textarea id="concl6" rows="7" placeholder="Write the discussion and overall conclusions">${esc(s.text)}</textarea>`;
+ const rv=s.status==="review"?`<div class="panel" style="margin-top:10px;padding:12px"><b style="font-size:14px">Clinical Development review</b><br><label class="note" for="cm6">Comment (needed to request changes)</label><input type="text" id="cm6" placeholder="e.g. temper the Week 4 statement">${s.err?'<p class="note" style="color:var(--bad);margin:4px 0 0">Add a comment to request changes</p>':""}<div class="acts"><button class="btn sm" data-ok6="1">Approve</button><button class="btn sm ghost" data-chg6="1">Request changes</button></div></div>`:"";
+ const cm=s.status==="changes"&&s.comment?`<p class="note" style="margin:8px 0 0"><b>Clinical Development:</b> ${esc(s.comment)}</p>`:"";
+ $("other").innerHTML=`<h2>Synopsis and conclusions</h2><p class="lede">${lede}</p><div class="grid"><div>
+ <div class="para${s.status==="approved"?" acc":""}"><div class="sec"><span>§13 Discussion and overall conclusions</span><span class="tag">${tag}</span></div>${editor}${cm}<div id="f6">${f.length?flagsHTML(f):""}</div>${rv}
+ ${locked?"":`<div class="acts"><button class="btn" data-send6="1"${s.text.trim()&&!f.length?"":" disabled"}>Send to Clinical Development</button></div>`}</div>
+ </div><aside class="panel"><h3>Findings digest</h3><ul class="flags" style="margin-top:0">${DIG.map(d=>`<li>${chips(d)}</li>`).join("")}</ul><p class="cap">Summarised by Copilot from the results sections</p>
+ <h3 style="margin-top:18px">Copilot here</h3><div class="ai">${S[5][3].map(a=>`<p>${esc(a)}</p>`).join("")}</div></aside></div>`}
+$("other").addEventListener("input",e=>{if(st.stage===6&&e.target.id==="concl6"){st.s6.text=e.target.value;const b=document.querySelector('[data-send6]');const f=checkHuman(st.s6.text).filter(x=>x[0]==="fix");if(b)b.disabled=!st.s6.text.trim()||f.length>0;$("f6").innerHTML=f.length?flagsHTML(f):""}});
+$("other").addEventListener("click",e=>{if(st.stage!==6)return;const b=e.target.closest("button");if(!b)return;const s=st.s6;
+ if(b.dataset.send6){const t=$("concl6");if(t)s.text=t.value;if(!s.text.trim()||checkHuman(s.text).some(x=>x[0]==="fix")){stage6();return}s.status="review";s.comment="";log("Medical Writer","Sent §13 conclusions to Clinical Development for review")}
+ else if(b.dataset.ok6){s.status="approved";s.err=false;log("Clinical Development","Approved §13 conclusions")}
+ else if(b.dataset.chg6){const c=$("cm6").value.trim();if(!c)s.err=true;else{s.err=false;s.status="changes";s.comment=c;log("Clinical Development",`Requested changes to §13: ${c}`)}}
+ stage6()});
+const F7=[{id:"num",lvl:"fix",t:"Number mismatch: §2 Synopsis says dizziness 7.2%; §12.2.2 and Table 14.3.2 say 7.1%",fix:"Use 7.1% in §2"},
+{id:"ref",lvl:"fix",t:"Broken reference: §11.4.1.2 cites Table 14.2.3, which does not exist",fix:"Change to Table 14.2.2"},
+{id:"cite",lvl:"review",t:"Table 14.1.1 (disposition) is not cited in any section",fix:"Cite in §10.1"}];
+const C7=[{id:"c1",sec:"§11.4.1.3 Exploratory endpoint",who:"Clinical Development",t:"Present the Week 4 result as early onset of effect",grp:"wk4"},
+{id:"c2",sec:"§11.4.1.3 Exploratory endpoint",who:"Biostatistician",t:"Keep Week 4 descriptive: exploratory, nominal p, below the 5 mmHg threshold",grp:"wk4"},
+{id:"c3",sec:"§12.2 Adverse events",who:"Regulatory Affairs",t:"State the MedDRA version used for coding"},
+{id:"c4",sec:"§11.4.1.1 Primary endpoint",who:"Biostatistician",t:"Report LS means with their standard errors"}];
+const R7=["Medical Writer","Biostatistician","Regulatory Affairs","Clinical Development"];
+st.s7={checked:false,f:{},c:{}};
+function stage7(){const s=st.s7,openF=F7.filter(f=>!s.f[f.id]).length,openC=C7.filter(c=>c.id!=="c2"&&!s.c[c.id]).length,ready=s.checked&&!openF&&!openC;
+ const lede=!s.checked?"Run the consistency check, then resolve comments":ready?"All issues resolved · ready for sign-off in Stage 8":`${openF+openC} item(s) to resolve`;
+ const find=!s.checked?'<p class="note" style="margin:0">Checks numbers and table references across the whole CSR</p>':F7.map(f=>`<div class="fit" style="border-left-color:${f.lvl==="fix"?"var(--bad)":"var(--g)"}">${esc(f.t)}<div class="acts">${s.f[f.id]?`<span class="lockd">${esc(s.f[f.id])}</span>`:`<button class="btn sm" data-f7="${f.id}" data-v="Fixed: ${esc(f.fix)}">${esc(f.fix)}</button><button class="btn sm ghost" data-f7="${f.id}" data-v="Dismissed by writer">Dismiss</button>`}</div></div>`).join("");
+ const wk=C7.filter(c=>c.grp==="wk4"),conflict=!s.c.c1;
+ const cmts=C7.filter(c=>!c.grp).map(c=>`<div class="fit"><b>${esc(c.sec)}</b> · ${esc(c.who)}<br>${esc(c.t)}<div class="acts">${s.c[c.id]?`<span class="lockd">${esc(s.c[c.id])}</span>`:`<button class="btn sm" data-c7="${c.id}" data-v="Resolved by writer">Mark resolved</button>`}</div></div>`).join("");
+ const conf=`<div class="fit" style="border-left-color:${conflict?"var(--bad)":"var(--g)"}"><b>${esc(wk[0].sec)}</b>${conflict?' · <span class="miss">Conflicting comments</span>':""}${wk.map(c=>`<br><span class="note">${esc(c.who)}:</span> ${esc(c.t)}`).join("")}<div class="acts">${s.c.c1?`<span class="lockd">${esc(s.c.c1)}</span>`:`<button class="btn sm" data-cf7="Followed Biostatistician">Follow Biostatistician</button><button class="btn sm ghost" data-cf7="Followed Clinical Development">Follow Clinical Development</button>`}</div></div>`;
+ $("other").innerHTML=`<h2>Review and QC</h2><p class="lede">${lede}</p><div class="grid"><div>
+ <div class="panel" style="margin-bottom:16px"><div class="bar" style="margin-bottom:8px"><h3 style="margin:0;flex:1">Copilot consistency check</h3>${s.checked?"":'<button class="btn sm" data-run7="1">Run check</button>'}</div>${find}</div>
+ <h3>Reviewer comments</h3>${conf}${cmts}
+ </div><aside class="panel"><h3>Copilot here</h3><div class="ai">${S[6][3].map(a=>`<p>${esc(a)}</p>`).join("")}</div></aside></div>`}
+$("other").addEventListener("click",e=>{if(st.stage!==7)return;const b=e.target.closest("button");if(!b)return;const s=st.s7,d=b.dataset;
+ if(d.run7){s.checked=true;log("Copilot check","Ran cross-document consistency and reference check: 3 findings")}
+ else if(d.f7){s.f[d.f7]=d.v;log("Medical Writer",`${F7.find(f=>f.id===d.f7).t.split(":")[0]}: ${d.v.toLowerCase()}`)}
+ else if(d.cf7){s.c.c1=s.c.c2=d.cf7;log("Medical Writer",`Resolved conflicting comments on §11.4.1.3: ${d.cf7.toLowerCase()}`)}
+ else if(d.c7){s.c[d.c7]=d.v;const c=C7.find(x=>x.id===d.c7);log("Medical Writer",`Resolved ${c.who} comment on ${c.sec}`)}
+ stage7()});
+st.s8={sign:{},handed:false};
+function qc7(){const s=st.s7;return s.checked&&F7.every(f=>s.f[f.id])&&C7.every(c=>c.id==="c2"||s.c[c.id])}
+function stage8(){const s=st.s8,qc=qc7(),n=R7.filter(r=>s.sign[r]).length,all=n===R7.length;
+ const lede=s.handed?"Handed over to Regulatory Affairs":all?"Signed off by all reviewers · ready to hand over":!qc?"Complete Review and QC in Stage 7 first":`${n} of ${R7.length} reviewers signed off`;
+ const row=(t,ok,v)=>`<tr><td>${t}</td><td>${ok?v:`<b>${v}</b>`}</td></tr>`;
+ const sign=R7.map(r=>`<li><span>${r}${r==="Biostatistician"?' <span class="note">(mandatory)</span>':""}</span>${s.sign[r]?'<span class="got">Signed off</span>':`<button class="btn sm" data-s8="${r}"${qc&&!s.handed?"":" disabled"}>Sign off</button>`}</li>`).join("");
+ $("other").innerHTML=`<h2>Sign-off and handover</h2><p class="lede">${lede}</p><div class="grid"><div>
+ <div class="scroll"><table><thead><tr><th>Completeness check (ICH E3 §1–16)</th><th>Status</th></tr></thead><tbody>${row("All sections present",true,"Complete")}${row("Numbers and cross-references",qc,qc?"Resolved in Stage 7":"Open items in Stage 7")}${row("Reviewer comments",qc,qc?"All resolved":"Open items in Stage 7")}${row("Reviewer sign-off",all,`${n} of ${R7.length}`)}</tbody></table></div>
+ <h3 style="margin-top:18px">Sign-off</h3><ul class="chk">${sign}</ul>${qc?"":'<p class="cap">Unlocks when Review and QC is complete</p>'}
+ <div class="bar" style="margin-top:12px">${s.handed?'<span class="lockd">Handed over to Regulatory Affairs</span>':`<button class="btn" data-h8="1"${all?"":" disabled"}>Hand over to Regulatory Affairs</button>${all?"":'<span class="note">After all four sign-offs</span>'}`}</div>
+ </div><aside class="panel"><h3>Copilot here</h3><div class="ai">${S[7][3].map(a=>`<p>${esc(a)}</p>`).join("")}</div></aside></div>`}
+$("other").addEventListener("click",e=>{if(st.stage!==8)return;const b=e.target.closest("button");if(!b)return;const s=st.s8,d=b.dataset;
+ if(d.s8){s.sign[d.s8]=true;log(d.s8,"Signed off the CSR");if(R7.every(r=>s.sign[r]))log("System","All reviewers signed off; ready for handover")}
+ else if(d.h8){s.handed=true;log("Medical Writer","Handed over the final CSR to Regulatory Affairs")}
+ stage8()});
 function show(n){st.stage=n;renderRail();$("s5").classList.toggle("hide",n!==5);$("other").classList.toggle("hide",n===5);
  if(n===1){stage1();return}
  if(n===2){stage2();return}
  if(n===3){stage3();return}
  if(n===4){stage4();return}
+ if(n===6){stage6();return}
+ if(n===7){stage7();return}
+ if(n===8){stage8();return}
  if(n===5)gate5();
  if(n!==5){const [name,who,body,ai]=S[n-1];$("other").innerHTML=`<h2>${esc(name)}</h2><div class="grid" style="margin-top:14px"><div>${body}</div><aside class="panel ai"><h3>Copilot here</h3>${ai.map(a=>`<p>${esc(a)}</p>`).join("")}</aside></div>`}}
 $("rail").addEventListener("click",e=>{const b=e.target.closest("[data-n]");if(b)show(+b.dataset.n)});
