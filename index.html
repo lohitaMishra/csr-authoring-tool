@@ -75,6 +75,11 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ai p{margin:4px 0;font-size:15px}
 .note{font-size:13px;color:var(--mute)}
 .hide{display:none!important}
+.srcchip{font:inherit;font-size:12px;font-weight:700;border:1px solid var(--g);color:var(--g);background:transparent;border-radius:99px;padding:0 7px;margin:0 2px 0 4px;cursor:pointer;white-space:nowrap;vertical-align:1px}
+.passage{padding:8px 10px;border-radius:6px;border:1px solid var(--line);margin-bottom:8px;font-size:14px;background:var(--bg);transition:background .3s}
+.passage b{display:block;font-size:12px;color:var(--mute)}
+.passage.hit{outline:2px solid var(--g);background:var(--hi);color:#0f3d2a}
+.passage.hit b{color:#0f3d2a}
 .fit{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--g);border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:15px}
 .fit .acts{margin-top:6px}
 .lockd{color:var(--ok);font-weight:700}
@@ -216,7 +221,7 @@ CELLS
 ${cells}`}
 function parse(txt){const a=txt.indexOf("{"),b=txt.lastIndexOf("}");const o=JSON.parse(txt.slice(a,b+1));if(!Array.isArray(o.paragraphs))throw new Error("format");return o.paragraphs.filter(p=>p&&typeof p.text==="string").slice(0,8).map(p=>({section:String(p.section||"Results"),text:p.text}))}
 function load(list,who){st.paras=list.map(p=>({...p,state:"",human:false}));st.sent=false;log(who,`Drafted ${list.length} paragraphs from Tables 14.2.1–14.3.2 and the SAR`);renderParas()}
-async function draft(){const b=$("go");b.disabled=true;b.textContent="Drafting…";$("mode").textContent="";
+async function draft(){if(!st.released){gate5();return}const b=$("go");b.disabled=true;b.textContent="Drafting…";$("mode").textContent="";
  try{if(!sample)throw {code:"none"};const r=await sample(prompt(),{modelTier:"default"});load(parse(r.text),"Copilot (Claude)");$("mode").textContent="Live draft · Claude"}
  catch(e){load(EXAMPLE,"Copilot (recorded example)");$("mode").textContent="Recorded example (live AI unavailable here)"}
  b.disabled=false;b.textContent="Redraft with Copilot"}
@@ -236,8 +241,8 @@ $("chk").addEventListener("click",()=>{const t=$("human").value;$("chkout").inne
 const S=[
 ["Source documents","Medical Writer","",["✓ Tags type and version, flags duplicates and gaps","Guardrail: confidentiality confirmed before upload"]],
 ["CSR shell","Medical Writer","",["✓ Builds the shell and maps sources to sections","Guardrail: only approved, current templates","✕ Doesn't decide content scope"]],
-["Methods and study information","Medical Writer",`<div class="para"><div class="sec"><span>9.1 Overall study design</span><span class="tag">AI draft</span></div>This was a randomised, double-blind, placebo-controlled, parallel-group study of Veltarin 20 mg in adults with hypertension. <span class="tag">Protocol §3.1</span> Patients were randomised 1:1 and treated for 12 weeks. <span class="tag">Protocol §3.2</span> The primary analysis used a mixed model for repeated measures. <span class="tag">SAP §9.1</span></div>`,["✓ Drafts §5–9, every sentence sourced","Guardrail: Writer and Biostatistician verify"]],
-["Statistical outputs (TFLs and SAR)","Biostatistician",`<p>5 TFLs + SAR delivered from validated programs.</p>`,["✕ Never generates numbers or TFLs","✓ Reads TFLs to link text"]],
+["Methods and study information","Medical Writer","",["✓ Drafts §5–9 from protocol and SAP, every sentence sourced","Guardrail: every number must match its cited source","Guardrail: Biostatistician approval before moving on"]],
+["Statistical outputs (TFLs and SAR)","Biostatistician","",["✕ Never generates or edits TFLs or numbers","✓ Reads released TFLs to link text to cells","Guardrail: only locked, released versions reach drafting"]],
 null,
 ["Synopsis and conclusions","Medical Writer",`<div class="lane"><div class="para"><h3>Findings digest</h3><p>Primary difference in SBP: −8.5 mmHg (95% CI −10.4, −6.6). Both key secondary endpoints reported within the testing sequence. Dizziness: 7.1% vs 2.5%.</p></div><div class="para"><h3>Conclusions</h3><p class="note">Writer only</p><textarea rows="4" placeholder="Writer's conclusions" id="concl"></textarea></div></div>`,["✓ Summarises findings","✕ Conclusions stay human"]],
 ["Review and QC","Review team",`<div class="scroll"><table><thead><tr><th>Comment</th><th>From</th><th>Status</th></tr></thead><tbody><tr><td>§12.2: dizziness % differs from Table 14.3.2</td><td>Copilot check</td><td>Open</td></tr><tr><td>Use LS means, not raw means, in §11.4.1</td><td>Biostatistician</td><td>Open</td></tr><tr><td>Add the multiplicity statement to §11.4.1.3</td><td>Regulatory Affairs</td><td>Resolved</td></tr></tbody></table></div>`,["✓ Flags inconsistencies","Guardrail: Biostatistician sign-off; no AI approvals"]],
@@ -271,7 +276,7 @@ $("other").addEventListener("click",e=>{if(st.stage!==1)return;const b=e.target.
  if(b.dataset.demo){addFiles(DEMO.map(([name,size])=>({name,size})),"Writer (synthetic set)")}
  else if(b.dataset.rm){st.files=st.files.filter(x=>x.id!=+b.dataset.rm);stage1()}
  else if(b.dataset.req){st.req.add(b.dataset.req);log("Writer",`Requested ${b.dataset.req} from Clinical Development`);stage1()}});
-const TPL=[["Sponsor CSR template v1.4","ICH E3 structure · approved by Medical Writing lead",true],["Abbreviated CSR template v1.0","Shortened report · approved",true],["Sponsor CSR template v1.3","Superseded · not selectable",false]];
+const TPL=[["Sponsor CSR template v1.4","ICH E3 structure · approved by Medical Writing lead",true],["Abbreviated CSR template v1.0","Shortened report · approved",true]];
 const FIT=[{id:"pk",sec:"§9.5.4 Drug concentration measurements",why:"No PK sampling in the protocol",sug:"Mark not applicable"},{id:"eq",sec:"§11.4.2.7 Active-control equivalence",why:"Placebo-controlled study",sug:"Mark not applicable"}];
 const RED=[{id:"des",txt:"Study design appears in both §9.1 and §2 Synopsis",sug:"Full text in §9.1, one-line summary in §2"}];
 const SHELL=[["§1, §3, §4 Front matter","Protocol title page","Medical Writer","Shell ready"],["§5–9 Background and methods","Protocol §3–9 · SAP §9","Medical Writer · Biostatistician (§9.7–9.8)","4 reusable passages found"],["§10–12 Results","TFL 14.1.1–14.3.2 · SAR","Medical Writer · Biostatistician","Ready for drafting"],["§2, §13 Synopsis and conclusions","Results sections","Medical Writer","Writer-led"],["§14–16 Tables and appendices","TFL package · Protocol · Sample CRF","Biostatistician · Medical Writer","Sample CRF missing"]];
@@ -281,22 +286,113 @@ function stage2(){const open=0;
  const fit=FIT.map(f=>`<div class="fit"><b>${f.sec}</b> · ${f.why}<br><span class="note">Copilot suggests: ${f.sug}</span><div class="acts">${st.fit[f.id]?`<span class="lockd">${st.fit[f.id]}</span>`:`<button class="btn sm" data-fit="${f.id}" data-v="Marked not applicable">${f.sug}</button><button class="btn sm ghost" data-fit="${f.id}" data-v="Kept">Keep section</button>`}</div></div>`).join("");
  const red=RED.map(r=>`<div class="fit"><b>Redundancy</b> · ${r.txt}<br><span class="note">Copilot suggests: ${r.sug}</span><div class="acts">${st.red[r.id]?`<span class="lockd">${st.red[r.id]}</span>`:`<button class="btn sm" data-red="${r.id}" data-v="Applied">Apply</button><button class="btn sm ghost" data-red="${r.id}" data-v="Kept both">Keep both</button>`}</div></div>`).join("");
  const rows=SHELL.map(([a,b,c,d])=>`<tr><td><b>${a}</b></td><td>${b}</td><td>${c}</td><td${/missing/i.test(d)?' class="miss"':""}>${st.locked&&!/missing/i.test(d)?"Locked":d}</td></tr>`).join("");
- $("other").innerHTML=`<h2>CSR shell</h2><p class="lede">${st.locked?"Shell approved and locked":"Review sections, then approve and lock"}</p><div class="grid"><div>
+ $("other").innerHTML=`<h2>CSR shell</h2><p class="lede">${st.locked?"Shell locked":"Review sections, then lock"}</p><div class="grid"><div>
  <div class="panel" style="margin-bottom:16px"><h3>Approved template library</h3><div class="tpl">${tpl}</div></div>
  <h3>CSR sections</h3><div class="scroll"><table><thead><tr><th>CSR sections</th><th>Mapped sources</th><th>Owner</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
- <div class="bar" style="margin-top:14px"><button class="btn" data-lock="1"${open||st.locked?" disabled":""}>${st.locked?"Shell locked":"Approve and lock shell"}</button></div>
+ <div class="bar" style="margin-top:14px"><button class="btn" data-lock="1"${open||st.locked?" disabled":""}>${st.locked?"Shell locked":"Lock shell"}</button></div>
  </div><aside class="panel ai"><h3>Copilot here</h3>${S[1][3].map(a=>`<p>${esc(a)}</p>`).join("")}</aside></div>`}
 $("other").addEventListener("click",e=>{if(st.stage!==2)return;const b=e.target.closest("button");if(!b)return;
  if(b.dataset.fit){st.fit[b.dataset.fit]=b.dataset.v;log("Writer",`${FIT.find(f=>f.id===b.dataset.fit).sec}: ${b.dataset.v.toLowerCase()}`);stage2()}
  else if(b.dataset.red){st.red[b.dataset.red]=b.dataset.v;log("Writer",`Redundancy: ${b.dataset.v.toLowerCase()}`);stage2()}
- else if(b.dataset.lock){st.locked=true;log("Writer",`Approved and locked CSR shell (${st.tpl})`);stage2()}});
+ else if(b.dataset.lock){st.locked=true;log("Writer",`Locked CSR shell (${st.tpl})`);stage2()}});
 $("other").addEventListener("change",e=>{if(st.stage===2&&e.target.name==="tpl"){st.tpl=e.target.value;stage2()}});
+const SRC3={
+"P3.1":{doc:"Protocol",sec:"Protocol v3.0 §3.1 Study design",t:"CX-301 is a Phase III, multicentre, randomised, double-blind, placebo-controlled, parallel-group study in adults with stage 1–2 essential hypertension."},
+"P3.2":{doc:"Protocol",sec:"Protocol v3.0 §3.2 Treatment period",t:"After a 2-week single-blind placebo run-in, eligible patients are randomised 1:1 to Veltarin 20 mg or placebo once daily for 12 weeks."},
+"P3.3":{doc:"Protocol",sec:"Protocol v3.0 §3.3 Randomisation",t:"Randomisation is stratified by baseline seated SBP (<160 vs ≥160 mmHg) using an interactive response system."},
+"P4.1":{doc:"Protocol",sec:"Protocol v3.0 §4.1 Inclusion criteria",t:"Adults aged 18–75 years with mean seated SBP of 140–179 mmHg at randomisation."},
+"P4.2":{doc:"Protocol",sec:"Protocol v3.0 §4.2 Exclusion criteria",t:"Secondary hypertension, eGFR below 45 mL/min/1.73 m², or serum potassium above 5.0 mmol/L at screening."},
+"P4.3":{doc:"Protocol",sec:"Protocol v3.0 §4.3 Withdrawal",t:"Patients are withdrawn if seated SBP of 180 mmHg or more, or DBP of 110 mmHg or more, is confirmed at any visit."},
+"S9.1":{doc:"SAP",sec:"SAP v2.0 §9.1 Analysis sets",t:"The full analysis set (FAS) includes all randomised patients who received at least one dose and had a baseline and at least one post-baseline SBP measurement."},
+"S9.2":{doc:"SAP",sec:"SAP v2.0 §9.2 Primary analysis",t:"The primary endpoint is analysed with a mixed model for repeated measures (MMRM) including treatment, visit, treatment-by-visit interaction, stratum and baseline SBP."},
+"S9.3":{doc:"SAP",sec:"SAP v2.0 §9.3 Multiplicity",t:"The primary and two key secondary endpoints are tested in a fixed sequence at a two-sided 5% significance level."},
+"S9.4":{doc:"SAP",sec:"SAP v2.0 §9.4 Sample size",t:"A sample size of 480 patients (240 per arm) provides at least 90% power to detect a 5 mmHg difference in SBP, assuming a standard deviation of 15 mmHg and 10% dropout."},
+"S9.5":{doc:"SAP",sec:"SAP v2.0 §9.5 Missing data",t:"Missing data are handled under a missing-at-random assumption within the MMRM; sensitivity analyses use multiple imputation."}};
+const SEC3=[{id:"9.1",title:"§9.1 Overall study design and plan",src:["P3.1","P3.2","P3.3"]},{id:"9.3",title:"§9.3 Selection of study population",src:["P4.1","P4.2","P4.3"]},{id:"9.7",title:"§9.7 Statistical methods and sample size",src:["S9.1","S9.2","S9.3","S9.4","S9.5"]}];
+const EX3={"9.1":[{text:"CX-301 was a Phase III, multicentre, randomised, double-blind, placebo-controlled, parallel-group study in adults with stage 1–2 essential hypertension.",src:["P3.1"]},{text:"After a 2-week single-blind placebo run-in, eligible patients were randomised 1:1 to Veltarin 20 mg or placebo once daily for 12 weeks.",src:["P3.2"]},{text:"Randomisation was stratified by baseline seated SBP (<160 vs ≥160 mmHg) using an interactive response system.",src:["P3.3"]}],
+"9.3":[{text:"Adults aged 18–75 years with a mean seated SBP of 140–179 mmHg at randomisation were eligible.",src:["P4.1"]},{text:"Patients with secondary hypertension, an eGFR below 45 mL/min/1.73 m², or serum potassium above 5.0 mmol/L at screening were excluded.",src:["P4.2"]},{text:"Patients were withdrawn if a seated SBP of 180 mmHg or more, or a DBP of 110 mmHg or more, was confirmed at any visit.",src:["P4.3"]}],
+"9.7":[{text:"The full analysis set included all randomised patients who received at least one dose and had a baseline and at least one post-baseline SBP measurement.",src:["S9.1"]},{text:"The primary endpoint was analysed with a mixed model for repeated measures including treatment, visit, treatment-by-visit interaction, stratum and baseline SBP.",src:["S9.2"]},{text:"The primary and two key secondary endpoints were tested in a fixed sequence at a two-sided 5% significance level.",src:["S9.3"]},{text:"A sample size of 480 patients (240 per arm) was planned to provide at least 90% power to detect a 5 mmHg difference in SBP, assuming a standard deviation of 15 mmHg and 10% dropout.",src:["S9.4"]},{text:"Missing data were handled under a missing-at-random assumption within the MMRM, with multiple imputation as a sensitivity analysis.",src:["S9.5"]}]};
+st.s3={};SEC3.forEach(s=>st.s3[s.id]={status:"",sents:[],text:"",human:false,editing:false,comment:"",busy:false});st.s3doc="Protocol";st.s3mode="";st.s3err={};
+const nums3=t=>[...String(t).replace(/§\s*\d+(?:\.\d+)*/g," ").matchAll(/\d+(?:\.\d+)?/g)].map(m=>Number(m[0]));
+const srcNums=ids=>new Set(ids.flatMap(i=>SRC3[i]?nums3(SRC3[i].t):[]));
+function check3(id){const s=st.s3[id],sec=SEC3.find(x=>x.id===id),f=[];
+ if(s.human){const ok=srcNums(sec.src),bad=nums3(s.text).filter(n=>!ok.has(n));if(bad.length)f.push(["fix",`Not in sources: ${bad.join(", ")}`])}
+ else s.sents.forEach((x,i)=>{const v=(x.src||[]).filter(k=>SRC3[k]);if(!v.length)f.push(["fix",`Sentence ${i+1} has no source`]);else{const ok=srcNums(v),bad=nums3(x.text).filter(n=>!ok.has(n));if(bad.length)f.push(["fix",`Sentence ${i+1}: ${bad.join(", ")} not in its cited source`])}});
+ const w=(s.human?s.text:s.sents.map(x=>x.text).join(" ")).match(INTERP);if(w)f.push(["review",`Interpretation ("${w[0]}"): writer decides`]);return f}
+const tag3={"":"Not drafted",ai:"Copilot draft",edited:"Edited by writer",review:"With Biostatistician",approved:"Approved",changes:"Changes requested"};
+function stage3(){const ids=SEC3.map(s=>s.id),S3=st.s3;
+ const nApproved=ids.filter(i=>S3[i].status==="approved").length,inReview=ids.some(i=>S3[i].status==="review");
+ const ready=ids.every(i=>S3[i].status==="approved"||((S3[i].status==="ai"||S3[i].status==="edited")&&!S3[i].editing&&!check3(i).some(f=>f[0]==="fix")))&&nApproved<ids.length&&!inReview;
+ const lede=nApproved===ids.length?"Approved by Biostatistician":inReview?"With Biostatistician for approval":ids.some(i=>S3[i].status==="changes")?"Changes requested by Biostatistician":"Draft with Copilot, edit, then send for approval";
+ const cards=SEC3.map(sec=>{const s=S3[sec.id],f=s.status?check3(sec.id):[],locked=s.status==="review"||s.status==="approved";
+  let body;if(s.busy)body='<p class="note">Drafting…</p>';else if(s.editing)body=`<textarea id="ed3-${sec.id}" rows="6">${esc(s.human?s.text:s.sents.map(x=>x.text).join(" "))}</textarea>`;else if(!s.status)body='<p class="note">Not drafted yet</p>';else if(s.human)body=`<p style="margin:0">${esc(s.text)}</p>`;else body=`<p style="margin:0">${s.sents.map(x=>`${esc(x.text)}${(x.src||[]).filter(k=>SRC3[k]).map(k=>`<button class="srcchip" data-src="${k}" title="${esc(SRC3[k].sec)}">${esc(SRC3[k].doc)} ${esc(SRC3[k].sec.split(" ")[2])}</button>`).join("")}`).join(" ")}</p>`;
+  const acts=locked||s.busy?"":s.editing?`<button class="btn sm" data-save3="${sec.id}">Save edit</button>`:`<button class="btn sm" data-draft3="${sec.id}">${s.status?"Redraft":"Copilot draft"}</button>${s.status?`<button class="btn sm ghost" data-edit3="${sec.id}">Edit</button>`:""}`;
+  const rv=s.status==="review"?`<div class="panel" style="margin-top:10px;padding:12px"><b style="font-size:14px">Biostatistician review</b><br><label class="note" for="cm3-${sec.id}">Comment (needed to request changes)</label><input type="text" id="cm3-${sec.id}" placeholder="e.g. state the MMRM covariance structure">${st.s3err[sec.id]?'<p class="note" style="color:var(--bad);margin:4px 0 0">Add a comment to request changes</p>':""}<div class="acts"><button class="btn sm" data-ok3="${sec.id}">Approve</button><button class="btn sm ghost" data-chg3="${sec.id}">Request changes</button></div></div>`:"";
+  const cm=s.status==="changes"&&s.comment?`<p class="note" style="margin:8px 0 0"><b>Biostatistician:</b> ${esc(s.comment)}</p>`:"";
+  return `<div class="para${s.status==="approved"?" acc":""}"><div class="sec"><span>${sec.title}</span><span class="tag">${tag3[s.status]}</span></div>${body}${cm}${s.status&&!s.editing&&!s.busy?flagsHTML(f):""}${rv}<div class="acts">${acts}</div></div>`}).join("");
+ const rev="";
+ const doc=st.s3doc,pass=Object.entries(SRC3).filter(([k,v])=>v.doc===doc).map(([k,v])=>`<div class="passage" id="src3-${k}"><b>${esc(v.sec)}</b>${esc(v.t)}</div>`).join("");
+ $("other").innerHTML=`<h2>Methods and study information</h2><p class="lede">${lede}</p><div class="grid"><div>
+ <div class="bar"><button class="btn" data-draft3="all"${ids.every(i=>S3[i].status==="review"||S3[i].status==="approved")?" disabled":""}>Copilot draft all</button><button class="btn ghost" data-send3="1"${ready?"":" disabled"}>Send to Biostatistician</button></div>
+ <p class="note">${esc(st.s3mode)}</p>${cards}${rev}</div>
+ <aside class="panel"><h3>Sources</h3><div class="tabs" role="tablist"><button role="tab" data-doc3="Protocol" aria-selected="${doc==="Protocol"}">Protocol v3.0</button><button role="tab" data-doc3="SAP" aria-selected="${doc==="SAP"}">SAP v2.0</button></div>${pass}<p class="cap">Click a source tag in the draft to see its passage</p>
+ <h3 style="margin-top:18px">Copilot here</h3><div class="ai">${S[2][3].map(a=>`<p>${esc(a)}</p>`).join("")}</div></aside></div>`}
+function prompt3(ids){const secs=SEC3.filter(s=>ids.includes(s.id));
+ return `You draft CSR methods text (ICH E3 section 9) for a SYNTHETIC study, from protocol and SAP passages only.
+RULES
+1. Past tense, as conducted. Use only facts in the passages; add nothing.
+2. Every sentence must cite one or more passage ids it is based on.
+3. Copy every number exactly as written in the cited passage.
+4. No interpretation or evaluative words.
+5. Return only JSON: {"sections":[{"id":"9.1","sentences":[{"text":"...","src":["P3.1"]}]}]} for these sections: ${secs.map(s=>s.id+" "+s.title+" (use passages "+s.src.join(", ")+")").join("; ")}.
+PASSAGES
+${secs.flatMap(s=>s.src).map(k=>`${k} (${SRC3[k].sec}): ${SRC3[k].t}`).join("\n")}`}
+async function draft3(which){const ids=which==="all"?SEC3.map(s=>s.id).filter(i=>!["review","approved"].includes(st.s3[i].status)):[which];
+ ids.forEach(i=>st.s3[i].busy=true);stage3();let live=false;
+ try{if(!sample)throw {code:"none"};const r=await sample(prompt3(ids),{modelTier:"default"});const txt=r.text,a=txt.indexOf("{"),b=txt.lastIndexOf("}");const o=JSON.parse(txt.slice(a,b+1));
+  ids.forEach(i=>{const sec=(o.sections||[]).find(x=>String(x.id)===i);if(!sec||!Array.isArray(sec.sentences))throw new Error("format");st.s3[i].sents=sec.sentences.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,src:Array.isArray(x.src)?x.src.map(String):[]}))});live=true}
+ catch(e){ids.forEach(i=>st.s3[i].sents=EX3[i].map(x=>({...x})))}
+ ids.forEach(i=>Object.assign(st.s3[i],{busy:false,status:"ai",human:false,editing:false}));st.s3mode=live?"":"Recorded example (live AI unavailable here)";
+ log(live?"Copilot (Claude)":"Copilot (recorded example)",`Drafted ${ids.map(i=>"§"+i).join(", ")} from protocol and SAP`);stage3()}
+function hit3(k){st.s3doc=SRC3[k].doc;stage3();const el=document.getElementById("src3-"+k);if(el){el.classList.add("hit");el.scrollIntoView({block:"nearest",behavior:"smooth"});setTimeout(()=>el.classList.remove("hit"),2200)}}
+$("other").addEventListener("click",e=>{if(st.stage!==3)return;const b=e.target.closest("button");if(!b)return;const d=b.dataset,S3=st.s3;
+ if(d.src){hit3(d.src);return}
+ if(d.doc3){st.s3doc=d.doc3;stage3();return}
+ if(d.draft3){draft3(d.draft3);return}
+ if(d.edit3){S3[d.edit3].editing=true}
+ else if(d.save3){const s=S3[d.save3];s.text=$("ed3-"+d.save3).value;s.human=true;s.editing=false;s.status="edited";log("Medical Writer",`Edited §${d.save3}; numbers rechecked against sources`)}
+ else if(d.send3){const ids=SEC3.map(s=>s.id).filter(i=>S3[i].status!=="approved");ids.forEach(i=>{S3[i].status="review";S3[i].comment=""});log("Medical Writer",`Sent ${ids.map(i=>"§"+i).join(", ")} to Biostatistician for approval`)}
+ else if(d.ok3){S3[d.ok3].status="approved";st.s3err[d.ok3]=false;log("Biostatistician",`Approved §${d.ok3}`);if(SEC3.every(s=>S3[s.id].status==="approved"))log("System","§5–9 approved; ready for Stage 4")}
+ else if(d.chg3){const c=$("cm3-"+d.chg3).value.trim();if(!c){st.s3err[d.chg3]=true}else{st.s3err[d.chg3]=false;S3[d.chg3].status="changes";S3[d.chg3].comment=c;log("Biostatistician",`Requested changes to §${d.chg3}: ${c}`)}}
+ stage3()});
+const FEEDS={"14.1.1":"§10.1 Disposition","14.2.1":"§11.4.1 Primary endpoint","14.2.2":"§11.4.1 Secondary endpoints","14.3.1":"§12.2 Adverse events","14.3.2":"§12.2 Adverse events"};
+st.released=false;st.t4="14.2.1";
+function pkg4(){const f=t=>st.files.find(x=>x.type===t&&!isDup(x));const tfl=f("TFL package"),sar=f("Statistical Analysis Report");
+ return [[tfl?tfl.name:"CX-301_TFL_package_final.pdf",tfl&&tfl.ver?tfl.ver:"Final"],[sar?sar.name:"CX-301_SAR_v1.0.docx",sar&&sar.ver?sar.ver:"v1.0"]]}
+function table4(id){if(id==="SAR")return `<p style="font-size:15px;margin:0">${esc(SAR)}</p>`;const t=T.find(x=>x.id===id);
+ return `<p style="font-weight:700;font-size:14px;margin:0 0 6px">Table ${esc(t.id)}. ${esc(t.title)}</p><div class="scroll"><table><thead><tr>${t.head.map((h,i)=>`<th class="${i?"n":""}">${esc(h)}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map((c,i)=>i?`<td class="n">${esc(c).replace(/\{([^}]+)\}/g,(a,k)=>esc(C[k]))}</td>`:`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
+function stage4(){const [tfl,sar]=pkg4(),rel=st.released;
+ const inv=T.map(t=>`<tr><td><button class="srcchip" data-t4="${t.id}">${t.id}</button></td><td>${esc(FEEDS[t.id])}</td></tr>`).join("");
+ $("other").innerHTML=`<h2>Statistical outputs (TFLs and SAR)</h2><p class="lede">${rel?"Released for results drafting":"Locked package, awaiting Biostatistician release"}</p><div class="grid"><div>
+ <div class="panel" style="margin-bottom:16px"><h3>Locked package from Stage 1</h3><ul class="chk"><li><span>${esc(tfl[0])}</span><span class="got">${esc(tfl[1])} · locked</span></li><li><span>${esc(sar[0])}</span><span class="got">${esc(sar[1])} · locked</span></li></ul></div>
+ <div class="tabs" role="tablist">${[...T.map(t=>t.id),"SAR"].map(id=>`<button role="tab" data-t4="${id}" aria-selected="${st.t4===id}">${id==="SAR"?"SAR":"Table "+id}</button>`).join("")}</div>
+ <div class="para">${table4(st.t4)}<p class="cap">Read-only · produced by Biostatistics' validated programs</p></div>
+ </div><aside class="panel"><h3>TFL inventory</h3><div class="scroll"><table><thead><tr><th>TFL</th><th>Feeds CSR section</th></tr></thead><tbody>${inv}</tbody></table></div>
+ <h3 style="margin-top:18px">Biostatistician action</h3>${rel?'<p class="lockd" style="margin:0">Released · Stage 5 drafting unlocked</p>':'<button class="btn" data-rel4="1">Release for results drafting</button>'}
+ <h3 style="margin-top:18px">Copilot here</h3><div class="ai">${S[3][3].map(a=>`<p>${esc(a)}</p>`).join("")}</div></aside></div>`}
+$("other").addEventListener("click",e=>{if(st.stage!==4)return;const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.t4){st.t4=b.dataset.t4;stage4()}
+ else if(b.dataset.rel4){st.released=true;const [tfl,sar]=pkg4();log("Biostatistician",`Released ${tfl[0]} (${tfl[1]}) and ${sar[0]} (${sar[1]}) for results drafting`);stage4()}});
+function gate5(){const g=$("go");if(!st.released){g.disabled=true;$("mode").textContent="Waiting for the Biostatistician to release TFLs in Stage 4"}else{g.disabled=false;if(/Waiting for the Biostatistician/.test($("mode").textContent))$("mode").textContent=""}}
 function show(n){st.stage=n;renderRail();$("s5").classList.toggle("hide",n!==5);$("other").classList.toggle("hide",n===5);
  if(n===1){stage1();return}
  if(n===2){stage2();return}
+ if(n===3){stage3();return}
+ if(n===4){stage4();return}
+ if(n===5)gate5();
  if(n!==5){const [name,who,body,ai]=S[n-1];$("other").innerHTML=`<h2>${esc(name)}</h2><div class="grid" style="margin-top:14px"><div>${body}</div><aside class="panel ai"><h3>Copilot here</h3>${ai.map(a=>`<p>${esc(a)}</p>`).join("")}</aside></div>`}}
 $("rail").addEventListener("click",e=>{const b=e.target.closest("[data-n]");if(b)show(+b.dataset.n)});
-renderRail();renderSrc();renderParas();log("System","Loaded synthetic study CX-301: 5 TFLs and SAR excerpt");
+renderSrc();renderParas();log("System","Loaded synthetic study CX-301");gate5();show(1);
 window.claude?.use?.("sample").then(s=>{sample=s}).catch(()=>{sample=null});
 }
 </script>
