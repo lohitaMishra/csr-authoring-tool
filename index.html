@@ -9,27 +9,28 @@
 <style>
 /* VOICE work: a regulatory authoring workbench, calm and exact
    IDEA a printed results report under review, numbers marked with a highlighter and tied to their source tables
-   PICTURE the live draft itself: every number a yellow highlight that jumps to its TFL cell, flags in the margin
-   COLOUR white ground, black ink, concrete #d8d8d4 panels, safety yellow #ffe600 only on linked numbers, red only for must-fix
+   PICTURE the live draft itself: every number a light-green highlight that jumps to its TFL cell, flags in the margin
+   COLOUR white ground, near-black ink, deep clinical green #1E6B4A for actions and active states, mint #D3EDE0 for linked numbers, red only for must-fix
    TYPE Hanken Grotesk throughout
-   LAYOUT stage rail across the top; Stage 5 = draft left, sources right, checks and audit below; phone stacks draft, sources, checks */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#f1f1ec);--mute:light-dark(#5c5c58,#a9a9a2);--panel:light-dark(#efefec,#262624);--line:light-dark(#d8d8d4,#3a3a37);--hi:#ffe600;--bad:light-dark(#c8102e,#ff6b6b);--ok:light-dark(#1d6b3a,#7fd39a)}
+   LAYOUT stage rail across the top; Stage 5 = draft left, sources right, audit below; phone stacks draft, sources, audit */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141a17);--ink:light-dark(#14201a,#eef3ef);--mute:light-dark(#56635b,#a6b3aa);--g:light-dark(#1e6b4a,#5fc296);--gtext:light-dark(#ffffff,#0d1f16);--panel:light-dark(#f2f7f4,#1d2621);--line:light-dark(#d6e3da,#33413a);--hi:#d3ede0;--bad:light-dark(#c8102e,#ff6b6b);--ok:light-dark(#1e6b4a,#7fd39a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(3vw,16px)}
-header{border-bottom:3px solid var(--ink)}
+header{border-bottom:3px solid var(--g)}
+h1{color:var(--g)}
 .top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:18px 0 12px}
 h1{font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800}
 .study{color:var(--mute);font-size:15px}
-.rail{display:flex;gap:6px;overflow-x:auto;padding:0 0 14px}
-.rail button{flex:none;font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;border-radius:6px;cursor:pointer;min-height:44px;text-align:left}
+.rail{display:grid;grid-template-columns:repeat(8,minmax(128px,1fr));gap:6px;overflow-x:auto;padding:0 0 14px}
+.rail button{width:100%;line-height:1.3;font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;border-radius:6px;cursor:pointer;min-height:44px;text-align:left}
 .rail button b{display:block;font-size:13px;color:var(--mute);font-weight:500}
-.rail button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.rail button[aria-current=true] b{color:var(--bg)}
-.rail .live{border-color:var(--ink);border-width:2px}
-button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.rail button[aria-current=true]{background:var(--g);color:var(--gtext);border-color:var(--g)}
+.rail button[aria-current=true] b{color:var(--gtext)}
+.rail .live{border-color:var(--g);border-width:2px}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--g);outline-offset:2px}
 main{padding:22px 0 40px}
 h2{font-size:28px;line-height:1.1;letter-spacing:-.02em;margin:0 0 4px}
 h3{font-size:17px;margin:0 0 8px}
@@ -37,8 +38,8 @@ h3{font-size:17px;margin:0 0 8px}
 .grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:22px;align-items:start}
 .panel{background:var(--panel);border-radius:8px;padding:16px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-.btn{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 16px;border-radius:6px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
-.btn.ghost{background:transparent;color:var(--ink)}
+.btn{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 16px;border-radius:6px;border:2px solid var(--g);background:var(--g);color:var(--gtext);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--g)}
 .btn.sm{min-height:36px;padding:4px 10px;font-size:14px;font-weight:600;border-width:1px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 input[type=text],textarea{font:inherit;font-size:16px;width:100%;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--bg);color:var(--ink)}
@@ -46,57 +47,64 @@ input[type=text],textarea{font:inherit;font-size:16px;width:100%;border:1px soli
 .para.acc{border-left:5px solid var(--ok)}.para.rej{opacity:.5}
 .sec{font-size:13px;color:var(--mute);font-weight:700;margin-bottom:4px;display:flex;flex-wrap:wrap;gap:8px}
 .tag{font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:99px;padding:0 8px}
-.num{font:inherit;background:var(--hi);color:#111;border:0;border-radius:3px;padding:0 3px;cursor:pointer;white-space:nowrap}
-.num:hover{outline:2px solid #111}
+.num{font:inherit;font-weight:600;background:var(--hi);color:#0f3d2a;border:0;border-radius:3px;padding:0 3px;cursor:pointer;white-space:nowrap}
+.num:hover{outline:2px solid #1e6b4a}
 mark.bad{background:transparent;color:var(--bad);text-decoration:underline wavy;font-weight:700}
 mark.ok{background:transparent;color:var(--ok);font-weight:700}
 .flags{list-style:none;padding:0;margin:10px 0 0;font-size:14px}
 .flags li{padding:4px 0 4px 18px;position:relative}
-.flags li::before{content:"";position:absolute;left:2px;top:12px;width:9px;height:9px;border-radius:50%;background:var(--ink)}
+.flags li::before{content:"";position:absolute;left:2px;top:12px;width:9px;height:9px;border-radius:50%;background:var(--g)}
 .flags li.fix::before{background:var(--bad)}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .tabs{display:flex;gap:4px;overflow-x:auto;margin-bottom:10px}
 .tabs button{flex:none;font:inherit;font-size:14px;min-height:40px;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
-.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabs button[aria-selected=true]{background:var(--g);color:var(--gtext);border-color:var(--g)}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cell{border-radius:3px;transition:background .3s}
-.cell.hit{background:var(--hi);color:#111;outline:2px solid #111}
+.cell.hit{background:var(--hi);color:#0f3d2a;outline:2px solid #1e6b4a}
 .cap{font-size:13px;color:var(--mute);margin:8px 0 0}
 .log{list-style:none;padding:0;margin:0;font-size:14px;max-height:260px;overflow:auto}
 .log li{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}
 .log time{color:var(--mute);font-variant-numeric:tabular-nums}
 .who{font-weight:700;white-space:nowrap}
 .status{font-weight:700}
-.trust{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:10px;margin:0 0 18px;padding:0;list-style:none}
-.trust li{border-top:3px solid var(--ink);padding-top:6px;font-size:15px}
-.trust li span{display:block;color:var(--mute);font-size:13px}
 .lane{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:12px}
 .ai p{margin:4px 0;font-size:15px}
 .note{font-size:13px;color:var(--mute)}
 .hide{display:none!important}
-.below{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:22px}
-@media(max-width:900px){.grid,.below{grid-template-columns:minmax(0,1fr)}}
+.fit{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--g);border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:15px}
+.fit .acts{margin-top:6px}
+.lockd{color:var(--ok);font-weight:700}
+.conf{display:flex;gap:10px;align-items:flex-start;font-weight:600;font-size:15px}
+.conf input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--g);flex:none}
+.btn.off{opacity:.45;cursor:not-allowed}
+select,.ver{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--bg);color:var(--ink);min-height:40px}
+.ver{width:6em}
+#other select{max-width:200px}
+.dup{color:var(--bad);font-weight:700}
+.chk{list-style:none;padding:0;margin:0}
+.chk li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.got{color:var(--ok);font-weight:700}
+.miss{color:var(--bad);font-weight:700}
+.tpl label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.tpl input{accent-color:var(--g);width:18px;height:18px;margin-top:3px;flex:none}
+.below{margin-top:22px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.cell{transition:none}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-  <div class="top"><h1>CSR Copilot</h1><span class="study">Study CX-301 · Veltarin 20 mg vs placebo in hypertension · Phase III · synthetic data for demonstration</span></div>
+  <div class="top"><h1>CSR Copilot</h1></div>
   <nav class="rail" id="rail" aria-label="CSR authoring stages"></nav>
 </div></header>
 <main class="wrap">
   <section id="s5">
-    <h2>5. Draft efficacy and safety results</h2>
-    <p class="lede">Copilot drafts descriptive text from the TFLs and SAR. It never types a number: every figure is pulled from a TFL cell and highlighted, so a click shows its source. Interpretation stays with the writer.</p>
-    <ul class="trust">
-      <li>Numbers come only from TFLs<span>AI writes words; figures are filled from the table cells</span></li>
-      <li>Every number is traceable<span>Click any highlight to see its cell</span></li>
-      <li>Flags, not fixes<span>Hotspots go to the writer and Biostatistician</span></li>
-      <li>Humans decide<span>Accept, edit or reject each paragraph; every action is logged</span></li>
-    </ul>
+    <h2>Efficacy and safety results</h2>
+    <p class="lede">AI writes the words. Every number comes from a TFL cell: click it to see the source.</p>
     <div class="grid">
       <div>
         <div class="tabs" role="tablist">
@@ -109,37 +117,27 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
             <button class="btn ghost" id="send" disabled>Send to Biostatistician review</button>
             <span class="status" id="stat">No draft yet</span>
           </div>
-          <label for="steer" class="note">Optional instruction to Copilot</label>
-          <input type="text" id="steer" placeholder="e.g. keep each paragraph to two sentences">
+          <label for="steer" class="note">Instruction (optional)</label>
+          <input type="text" id="steer" placeholder="e.g. keep it brief">
           <p class="note" id="mode"></p>
           <div id="paras"></div>
         </div>
         <div id="pane-check" class="hide">
-          <p class="note">Paste or edit a writer's draft. Copilot checks every number against the TFLs without using AI: green is found in a table, red is not.</p>
+          <p class="note">Every number checked against the TFLs. No AI.</p>
           <textarea id="human" rows="6">The LS mean change from baseline in seated SBP at Week 12 was −12.6 mmHg with Veltarin and −4.6 mmHg with placebo (difference −8.5 mmHg; 95% CI −10.4, −6.6; p<0.001). Dizziness was reported by 17 (7.4%) patients on Veltarin and 6 (2.5%) on placebo.</textarea>
           <div class="bar" style="margin-top:10px"><button class="btn" id="chk">Check against TFLs</button></div>
-          <div class="para" id="chkout"><span class="note">Results appear here.</span></div>
+          <div class="para" id="chkout"><span class="note">Results appear here</span></div>
         </div>
       </div>
       <aside class="panel">
         <h3>Sources (read-only)</h3>
         <div class="tabs" id="srcTabs" role="tablist"></div>
         <div id="src"></div>
-        <p class="cap">Produced by Biostatistics' validated programs. Synthetic data.</p>
+        <p class="cap">Validated TFLs · synthetic data</p>
       </aside>
     </div>
     <div class="below">
       <div class="panel"><h3>Audit trail</h3><ul class="log" id="log"></ul></div>
-      <div class="panel"><h3>What the checks look for</h3>
-        <ul class="flags">
-          <li class="fix">A number typed by the AI instead of linked to a TFL cell</li>
-          <li class="fix">An exploratory p-value not labelled as nominal</li>
-          <li>A p-value reported without its effect estimate</li>
-          <li>An effect below the SAP's 5 mmHg clinical-relevance threshold</li>
-          <li>Interpretation words such as "clinically meaningful" or "superior"</li>
-        </ul>
-        <p class="cap">Red must be fixed before review. Black goes to the writer or Biostatistician to decide.</p>
-      </div>
     </div>
   </section>
   <section id="other" class="hide"></section>
@@ -176,16 +174,16 @@ function markNums(s,human){let out="",p=0;for(const n of strays(s)){out+=esc(s.s
 function render(text){return text.split(/(\[\[[^\]]+\]\])/).map(seg=>{const m=seg.match(/^\[\[([^\]]+)\]\]$/);if(!m)return markNums(seg,false);const id=m[1].trim();return C[id]!==undefined?`<button class="num" data-c="${esc(id)}" title="${esc(LBL[id]||id)}">${esc(C[id])}</button>`:`<mark class="bad">${esc(seg)}</mark>`}).join("")}
 function plain(text){return text.replace(/\[\[([^\]]+)\]\]/g,(a,id)=>C[id.trim()]??a)}
 function checkAI(text){const f=[];const toks=[...text.matchAll(/\[\[([^\]]+)\]\]/g)].map(m=>m[1].trim());
- toks.filter(id=>C[id]===undefined).forEach(id=>f.push(["fix",`Unknown source cell "${id}": remove or relink`]));
- const typed=strays(text.replace(/\[\[[^\]]+\]\]/g,m=>" ".repeat(m.length)));if(typed.length)f.push(["fix",`Number typed by the AI, not linked to a TFL cell: ${typed.map(n=>n.t).join(", ")}`]);
+ toks.filter(id=>C[id]===undefined).forEach(id=>f.push(["fix",`Unknown source cell: ${id}`]));
+ const typed=strays(text.replace(/\[\[[^\]]+\]\]/g,m=>" ".repeat(m.length)));if(typed.length)f.push(["fix",`Number not linked to a TFL: ${typed.map(n=>n.t).join(", ")}`]);
  for(const s of text.split(/(?<=\.)\s+(?=[A-Z])/)){const ids=[...s.matchAll(/\[\[([^\]]+)\]\]/g)].map(m=>m[1].trim());
   const hasP=ids.some(i=>/\.p$/.test(i)),hasE=ids.some(i=>/\.(diff|or|lcl|ucl|lsm\.[vp])$/.test(i));
-  if(hasP&&!hasE)f.push(["review","p-value reported without its effect estimate"]);
-  if(ids.some(i=>i.startsWith("wk4."))){if(!/nominal/i.test(s))f.push(["fix","Exploratory endpoint: label its p-value as nominal (not multiplicity-controlled)"]);f.push(["review","Week 4 effect is below the SAP's 5 mmHg clinical-relevance threshold: Biostatistician to confirm wording"])}
-  if(ids.some(i=>/lsm/.test(i))&&/\b(increase[sd]?|rise|rose|higher)\b/i.test(s))f.push(["fix","Change from baseline: negative values are reductions, check direction words"]);
-  const w=s.match(INTERP);if(w)f.push(["review",`Interpretation language ("${w[0]}"): leave to the writer in Stage 6`])}
+  if(hasP&&!hasE)f.push(["review","p-value without effect estimate"]);
+  if(ids.some(i=>i.startsWith("wk4."))){if(!/nominal/i.test(s))f.push(["fix","Exploratory endpoint: mark p-value as nominal"]);f.push(["review","Below SAP's 5 mmHg relevance threshold: Biostatistician to confirm"])}
+  if(ids.some(i=>/lsm/.test(i))&&/\b(increase[sd]?|rise|rose|higher)\b/i.test(s))f.push(["fix","Change from baseline: negative means reduction"]);
+  const w=s.match(INTERP);if(w)f.push(["review",`Interpretation ("${w[0]}"): writer decides`])}
  return f.filter((x,i,a)=>a.findIndex(y=>y[1]===x[1])===i)}
-function checkHuman(text){const f=[];const bad=strays(text).filter(n=>!NUMS.has(Number(n.t)));if(bad.length)f.push(["fix",`Not found in any TFL: ${bad.map(n=>n.t).join(", ")}`]);const w=text.match(INTERP);if(w)f.push(["review",`Interpretation language ("${w[0]}"): writer to confirm`]);return f}
+function checkHuman(text){const f=[];const bad=strays(text).filter(n=>!NUMS.has(Number(n.t)));if(bad.length)f.push(["fix",`Not in any TFL: ${bad.map(n=>n.t).join(", ")}`]);const w=text.match(INTERP);if(w)f.push(["review",`Interpretation ("${w[0]}"): writer decides`]);return f}
 function flagsHTML(f){return f.length?`<ul class="flags">${f.map(([k,m])=>`<li class="${k}">${esc(m)}</li>`).join("")}</ul>`:`<p class="note" style="margin:8px 0 0">No flags.</p>`}
 function renderParas(){const P=st.paras;$("paras").innerHTML=P.map((p,i)=>{const f=p.human?checkHuman(p.text):checkAI(p.text);p.fix=f.some(x=>x[0]==="fix");
  const body=p.editing?`<textarea id="ed${i}" rows="5">${esc(p.human?p.text:plain(p.text))}</textarea>`:`<div>${p.human?markNums(p.text,true):render(p.text)}</div>`;
@@ -193,7 +191,7 @@ function renderParas(){const P=st.paras;$("paras").innerHTML=P.map((p,i)=>{const
  return `<div class="para ${p.state||""}"><div class="sec"><span>${esc(p.section)}</span><span class="tag">${tag}</span><span class="tag">${s}</span></div>${body}${flagsHTML(f)}<div class="acts">${p.editing?`<button class="btn sm" data-a="save" data-i="${i}">Save edit</button>`:`<button class="btn sm" data-a="acc" data-i="${i}">Accept</button><button class="btn sm ghost" data-a="edit" data-i="${i}">Edit</button><button class="btn sm ghost" data-a="rej" data-i="${i}">Reject</button>`}</div></div>`}).join("");
  const done=P.length&&P.every(p=>p.state);const blocked=P.some(p=>p.state==="acc"&&p.fix);
  $("send").disabled=!done||blocked||st.sent;
- $("stat").textContent=st.sent?"With Biostatistician for sign-off":!P.length?"No draft yet":blocked?"Fix red flags in accepted paragraphs before review":done?"Ready for Biostatistician review":`${P.filter(p=>!p.state).length} paragraph(s) awaiting writer decision`}
+ $("stat").textContent=st.sent?"With Biostatistician":!P.length?"No draft yet":blocked?"Fix red flags before review":done?"Ready for Biostatistician review":`${P.filter(p=>!p.state).length} to review`}
 function renderSrc(){$("srcTabs").innerHTML=[...T.map(t=>t.id),"SAR"].map(id=>`<button role="tab" data-s="${id}" aria-selected="${st.src===id}">${id==="SAR"?"SAR":"Table "+id}</button>`).join("");
  if(st.src==="SAR"){$("src").innerHTML=`<p style="font-size:15px">${esc(SAR)}</p>`;return}
  const t=T.find(x=>x.id===st.src);$("src").innerHTML=`<p style="font-weight:700;font-size:14px;margin:0 0 6px">Table ${esc(t.id)}. ${esc(t.title)}</p><div class="scroll"><table><thead><tr>${t.head.map((h,i)=>`<th class="${i?"n":""}">${esc(h)}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map((c,i)=>i?`<td class="n">${esc(c).replace(/\{([^}]+)\}/g,(a,id)=>`<span class="cell" id="cell-${esc(id)}">${esc(C[id])}</span>`)}</td>`:`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
@@ -219,8 +217,8 @@ ${cells}`}
 function parse(txt){const a=txt.indexOf("{"),b=txt.lastIndexOf("}");const o=JSON.parse(txt.slice(a,b+1));if(!Array.isArray(o.paragraphs))throw new Error("format");return o.paragraphs.filter(p=>p&&typeof p.text==="string").slice(0,8).map(p=>({section:String(p.section||"Results"),text:p.text}))}
 function load(list,who){st.paras=list.map(p=>({...p,state:"",human:false}));st.sent=false;log(who,`Drafted ${list.length} paragraphs from Tables 14.2.1–14.3.2 and the SAR`);renderParas()}
 async function draft(){const b=$("go");b.disabled=true;b.textContent="Drafting…";$("mode").textContent="";
- try{if(!sample)throw {code:"none"};const r=await sample(prompt(),{modelTier:"default"});load(parse(r.text),"Copilot (Claude)");$("mode").textContent="Live draft from Claude. Numbers are filled from the TFL cells, not typed by the AI."}
- catch(e){load(EXAMPLE,"Copilot (recorded example)");$("mode").textContent=e&&e.code==="none"?"Live AI isn't available in this view, so this is a recorded example of Copilot's output.":"The live draft didn't come through, so this is a recorded example of Copilot's output."}
+ try{if(!sample)throw {code:"none"};const r=await sample(prompt(),{modelTier:"default"});load(parse(r.text),"Copilot (Claude)");$("mode").textContent="Live draft · Claude"}
+ catch(e){load(EXAMPLE,"Copilot (recorded example)");$("mode").textContent="Recorded example (live AI unavailable here)"}
  b.disabled=false;b.textContent="Redraft with Copilot"}
 $("go").addEventListener("click",draft);
 $("paras").addEventListener("click",e=>{const n=e.target.closest(".num");if(n){jump(n.dataset.c);return}
@@ -236,17 +234,67 @@ const tabs=[["tab-draft","pane-draft"],["tab-check","pane-check"]];
 tabs.forEach(([t,p])=>$(t).addEventListener("click",()=>tabs.forEach(([t2,p2])=>{$(t2).setAttribute("aria-selected",t2===t);$(p2).classList.toggle("hide",t2!==t)})));
 $("chk").addEventListener("click",()=>{const t=$("human").value;$("chkout").innerHTML=`<div>${markNums(t,true)}</div>${flagsHTML(checkHuman(t))}`;log("Copilot check","Checked a writer's draft against the TFLs (rule-based, no AI)")});
 const S=[
-["Gather source documents","Medical Writer",`<div class="scroll"><table><thead><tr><th>Source</th><th>Version</th><th>Status</th></tr></thead><tbody><tr><td>Protocol with amendments</td><td>v3.0</td><td>Received</td></tr><tr><td>Statistical analysis plan</td><td>v2.0</td><td>Received</td></tr><tr><td>TFL package</td><td>Final</td><td>Received</td></tr><tr><td>Statistical Analysis Report</td><td>Final</td><td>Received</td></tr><tr><td>Sample case report form</td><td>—</td><td><b>Missing: requested from Clinical Development</b></td></tr></tbody></table></div>`,["✓ Organises sources and flags what is missing","Lock: runs only in an approved, secure environment"]],
-["Plan CSR and build shell","Medical Writer",`<p>Template: CX CSR template v1.4, owned and approved by the Medical Writing lead.</p><div class="scroll"><table><thead><tr><th>ICH E3 sections</th><th>Owner</th><th>Status</th></tr></thead><tbody><tr><td>§1, §3, §4 front matter</td><td>Medical Writer</td><td>Shell ready</td></tr><tr><td>§5–9 background and methods</td><td>Medical Writer</td><td>Drafting from protocol and SAP</td></tr><tr><td>§10–12 results</td><td>Medical Writer + Biostatistician</td><td>Awaiting TFLs</td></tr><tr><td>§2, §13 synopsis and conclusions</td><td>Medical Writer</td><td>Human-led</td></tr><tr><td>§14–16 tables and appendices</td><td>Biostatistician, Medical Writer</td><td>Pending</td></tr></tbody></table></div>`,["✓ Builds the shell from the approved template","✕ Doesn't decide what content belongs in the CSR"]],
-["Draft methods and study information","Medical Writer",`<div class="para"><div class="sec"><span>9.1 Overall study design</span><span class="tag">AI draft</span></div>This was a randomised, double-blind, placebo-controlled, parallel-group study of Veltarin 20 mg in adults with hypertension. <span class="tag">Protocol §3.1</span> Patients were randomised 1:1 and treated for 12 weeks. <span class="tag">Protocol §3.2</span> The primary analysis used a mixed model for repeated measures. <span class="tag">SAP §9.1</span></div>`,["✓ Drafts §5–9 with a source tag on every sentence","Lock: writer verifies; Biostatistician checks §9.7–9.8"]],
-["Produce TFLs and SAR","Biostatistician",`<p>Five tables delivered from validated programs: 14.1.1, 14.2.1, 14.2.2, 14.3.1, 14.3.2, plus the Statistical Analysis Report. Open Stage 5 to see them.</p>`,["✕ Never generates TFLs, numbers or statistical results","✓ Reads TFLs read-only to link text to cells"]],
+["Source documents","Medical Writer","",["✓ Tags type and version, flags duplicates and gaps","Guardrail: confidentiality confirmed before upload"]],
+["CSR shell","Medical Writer","",["✓ Builds the shell and maps sources to sections","Guardrail: only approved, current templates","✕ Doesn't decide content scope"]],
+["Methods and study information","Medical Writer",`<div class="para"><div class="sec"><span>9.1 Overall study design</span><span class="tag">AI draft</span></div>This was a randomised, double-blind, placebo-controlled, parallel-group study of Veltarin 20 mg in adults with hypertension. <span class="tag">Protocol §3.1</span> Patients were randomised 1:1 and treated for 12 weeks. <span class="tag">Protocol §3.2</span> The primary analysis used a mixed model for repeated measures. <span class="tag">SAP §9.1</span></div>`,["✓ Drafts §5–9, every sentence sourced","Guardrail: Writer and Biostatistician verify"]],
+["Statistical outputs (TFLs and SAR)","Biostatistician",`<p>5 TFLs + SAR delivered from validated programs.</p>`,["✕ Never generates numbers or TFLs","✓ Reads TFLs to link text"]],
 null,
-["Synopsis and conclusions","Medical Writer",`<div class="lane"><div class="para"><h3>Findings digest from Copilot</h3><p>Primary difference in SBP: −8.5 mmHg (95% CI −10.4, −6.6). Both key secondary endpoints reported within the testing sequence. Dizziness: 7.1% vs 2.5%.</p></div><div class="para"><h3>Conclusions</h3><p class="note">Written by the Medical Writer. Copilot does not draft conclusions or interpret clinical relevance.</p><textarea rows="4" placeholder="Writer's conclusions" id="concl"></textarea></div></div>`,["✓ Summarises findings from §10–12","✕ Clinical interpretation and conclusions stay human"]],
-["Review and QC cycles","Review team",`<div class="scroll"><table><thead><tr><th>Comment</th><th>From</th><th>Status</th></tr></thead><tbody><tr><td>§12.2: dizziness % differs from Table 14.3.2</td><td>Copilot check</td><td>Open</td></tr><tr><td>Use LS means, not raw means, in §11.4.1</td><td>Biostatistician</td><td>Open</td></tr><tr><td>Add the multiplicity statement to §11.4.1.3</td><td>Regulatory Affairs</td><td>Resolved</td></tr></tbody></table></div><p class="note">AI-written passages stay marked as AI draft for every reviewer.</p>`,["✓ Flags inconsistencies and checks references","Lock: Biostatistician sign-off required; no AI approvals"]],
-["Finalise and sign off","Medical Writer",`<div class="scroll"><table><thead><tr><th>Completeness check (ICH E3 §1–16)</th><th>Status</th></tr></thead><tbody><tr><td>All sections present</td><td>Complete</td></tr><tr><td>§15 reference list</td><td><b>1 broken cross-reference</b></td></tr><tr><td>§16.1.5 signatures</td><td><b>Awaiting sponsor medical officer</b></td></tr></tbody></table></div><div class="bar" style="margin-top:12px"><button class="btn" disabled>Hand over to Regulatory Affairs</button><span class="note">Enabled once signatures are complete.</span></div>`,["✓ Checks completeness and references","✕ Signatures and approvals are human only"]]];
-function renderRail(){$("rail").innerHTML=S.map((s,i)=>{const n=i+1,name=s?s[0]:"Draft efficacy and safety results";return `<button data-n="${n}" aria-current="${st.stage===n}" class="${n===5?"live":""}"><b>Stage ${n}${n===5?" · live AI":""}</b>${esc(name)}</button>`}).join("")}
+["Synopsis and conclusions","Medical Writer",`<div class="lane"><div class="para"><h3>Findings digest</h3><p>Primary difference in SBP: −8.5 mmHg (95% CI −10.4, −6.6). Both key secondary endpoints reported within the testing sequence. Dizziness: 7.1% vs 2.5%.</p></div><div class="para"><h3>Conclusions</h3><p class="note">Writer only</p><textarea rows="4" placeholder="Writer's conclusions" id="concl"></textarea></div></div>`,["✓ Summarises findings","✕ Conclusions stay human"]],
+["Review and QC","Review team",`<div class="scroll"><table><thead><tr><th>Comment</th><th>From</th><th>Status</th></tr></thead><tbody><tr><td>§12.2: dizziness % differs from Table 14.3.2</td><td>Copilot check</td><td>Open</td></tr><tr><td>Use LS means, not raw means, in §11.4.1</td><td>Biostatistician</td><td>Open</td></tr><tr><td>Add the multiplicity statement to §11.4.1.3</td><td>Regulatory Affairs</td><td>Resolved</td></tr></tbody></table></div>`,["✓ Flags inconsistencies","Guardrail: Biostatistician sign-off; no AI approvals"]],
+["Sign-off and handover","Medical Writer",`<div class="scroll"><table><thead><tr><th>Completeness check (ICH E3 §1–16)</th><th>Status</th></tr></thead><tbody><tr><td>All sections present</td><td>Complete</td></tr><tr><td>§15 reference list</td><td><b>1 broken cross-reference</b></td></tr><tr><td>§16.1.5 signatures</td><td><b>Awaiting sponsor medical officer</b></td></tr></tbody></table></div><div class="bar" style="margin-top:12px"><button class="btn" disabled>Hand over to Regulatory Affairs</button><span class="note">After signatures</span></div>`,["✓ Checks completeness","✕ Signatures stay human"]]];
+function renderRail(){$("rail").innerHTML=S.map((s,i)=>{const n=i+1,name=s?s[0]:"Efficacy and safety results";return `<button data-n="${n}" aria-current="${st.stage===n}" class="${n===5?"live":""}"><b>Stage ${n}${n===5?" · live AI":""}</b>${esc(name)}</button>`}).join("")}
+const TYPES=["Protocol","Protocol amendment","SAP","TFL package","Statistical Analysis Report","Sample CRF","Other"];
+const REQ=["Protocol","SAP","TFL package","Statistical Analysis Report","Sample CRF"];
+st.files=[];st.conf=false;st.req=new Set();let fid=0;
+function guessType(n){n=n.toLowerCase();const w=k=>new RegExp("(^|[^a-z])"+k+"([^a-z]|$)").test(n);if(/amend/.test(n))return "Protocol amendment";if(/protocol/.test(n))return "Protocol";if(w("sap")||/analysis.?plan/.test(n))return "SAP";if(w("tfls?")||w("tlfs?")||/tables/.test(n))return "TFL package";if(w("sar")||/analysis.?report/.test(n))return "Statistical Analysis Report";if(w("crf")||/case.?report/.test(n))return "Sample CRF";return "Other"}
+function guessVer(n){const m=n.match(/v(?:er(?:sion)?)?[ _.-]?(\d+(?:\.\d+)?)/i);return m?"v"+m[1]:(/final/i.test(n)?"Final":"")}
+function addFiles(list,who){list.forEach(f=>st.files.push({id:++fid,name:f.name,size:f.size,type:guessType(f.name),ver:guessVer(f.name)}));log(who,`Added ${list.length} file(s); type and version auto-tagged`);stage1()}
+function isDup(f){return st.files.some(g=>g.id!==f.id&&g.id<f.id&&((g.name===f.name)||(f.type!=="Other"&&g.type===f.type&&g.ver&&g.ver===f.ver)))}
+function size(b){return b>=1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round(b/1024))+" KB"}
+function stage1(){const ok=st.conf;
+ const rows=st.files.map(f=>`<tr><td style="min-width:230px">${esc(f.name).replace(/_/g,"_<wbr>")}<br><span class="note">${size(f.size)}</span></td><td><select data-f="${f.id}" aria-label="Document type">${TYPES.map(t=>`<option value="${t}"${t===f.type?" selected":""}>${t==="Statistical Analysis Report"?"SAR":t}</option>`).join("")}</select></td><td><input class="ver" data-v="${f.id}" aria-label="Version" value="${esc(f.ver)}" placeholder="v1.0"></td><td>${isDup(f)?'<span class="dup">Duplicate</span>':'OK'}</td><td><button class="btn sm ghost" data-rm="${f.id}" aria-label="Remove ${esc(f.name)}" style="min-width:36px">✕</button></td></tr>`).join("");
+ const chk=REQ.map(r=>{const f=st.files.find(x=>x.type===r&&!isDup(x));return `<li><span>${r}</span>${f?`<span class="got">Received${f.ver?" · "+esc(f.ver):""}</span>`:st.req.has(r)?'<span class="note">Requested</span>':`<button class="btn sm" data-req="${r}">Missing · request</button>`}</li>`}).join("");
+ const got=REQ.filter(r=>st.files.some(x=>x.type===r&&!isDup(x))).length;
+ $("other").innerHTML=`<h2>Source documents</h2><p class="lede">${got} of ${REQ.length} required documents received</p><div class="grid"><div>
+ <label class="conf"><input type="checkbox" id="conf"${ok?" checked":""}> I confirm these files contain no unblinded or patient-identifiable data</label>
+ <div class="bar" style="margin-top:14px"><label class="btn${ok?"":" off"}" for="up">Upload source documents</label><input type="file" id="up" multiple class="hide"${ok?"":" disabled"}><button class="btn ghost" data-demo="1"${ok?"":" disabled"}>Use synthetic CX-301 files</button></div>
+ ${st.files.length?`<div class="scroll"><table><thead><tr><th>File</th><th>Type</th><th>Version</th><th>Check</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="note">No files yet</p>'}
+ </div><aside class="panel"><h3>Required documents</h3><ul class="chk">${chk}</ul><h3 style="margin-top:18px">Copilot here</h3><div class="ai">${S[0][3].map(a=>`<p>${esc(a)}</p>`).join("")}</div></aside></div>`}
+const DEMO=[["CX-301_Protocol_v3.0.pdf",2516582],["CX-301_Protocol_Amendment_2_v1.0.pdf",612352],["CX-301_SAP_v2.0.docx",884736],["CX-301_TFL_package_final.pdf",4404019],["CX-301_SAR_v1.0.docx",471040],["CX-301_SAP_v2.0_copy.docx",884736]];
+$("other").addEventListener("change",e=>{const t=e.target;if(st.stage!==1)return;
+ if(t.id==="conf"){st.conf=t.checked;if(t.checked)log("Writer","Confirmed no unblinded or patient-identifiable data");stage1()}
+ else if(t.id==="up"&&t.files.length){addFiles([...t.files],"Writer")}
+ else if(t.dataset.f){const f=st.files.find(x=>x.id==+t.dataset.f);f.type=t.value;log("Writer",`Retagged ${f.name} as ${f.type}`);stage1()}
+ else if(t.dataset.v){const f=st.files.find(x=>x.id==+t.dataset.v);f.ver=t.value.trim();stage1()}
+ else if(t.name==="tpl"){log("Writer",`Selected ${t.value}`)}});
+$("other").addEventListener("click",e=>{if(st.stage!==1)return;const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.demo){addFiles(DEMO.map(([name,size])=>({name,size})),"Writer (synthetic set)")}
+ else if(b.dataset.rm){st.files=st.files.filter(x=>x.id!=+b.dataset.rm);stage1()}
+ else if(b.dataset.req){st.req.add(b.dataset.req);log("Writer",`Requested ${b.dataset.req} from Clinical Development`);stage1()}});
+const TPL=[["Sponsor CSR template v1.4","ICH E3 structure · approved by Medical Writing lead",true],["Abbreviated CSR template v1.0","Shortened report · approved",true],["Sponsor CSR template v1.3","Superseded · not selectable",false]];
+const FIT=[{id:"pk",sec:"§9.5.4 Drug concentration measurements",why:"No PK sampling in the protocol",sug:"Mark not applicable"},{id:"eq",sec:"§11.4.2.7 Active-control equivalence",why:"Placebo-controlled study",sug:"Mark not applicable"}];
+const RED=[{id:"des",txt:"Study design appears in both §9.1 and §2 Synopsis",sug:"Full text in §9.1, one-line summary in §2"}];
+const SHELL=[["§1, §3, §4 Front matter","Protocol title page","Medical Writer","Shell ready"],["§5–9 Background and methods","Protocol §3–9 · SAP §9","Medical Writer · Biostatistician (§9.7–9.8)","4 reusable passages found"],["§10–12 Results","TFL 14.1.1–14.3.2 · SAR","Medical Writer · Biostatistician","Ready for drafting"],["§2, §13 Synopsis and conclusions","Results sections","Medical Writer","Writer-led"],["§14–16 Tables and appendices","TFL package · Protocol · Sample CRF","Biostatistician · Medical Writer","Sample CRF missing"]];
+st.tpl=TPL[0][0];st.fit={};st.red={};st.locked=false;
+function stage2(){const open=0;
+ const tpl=TPL.map(([n,d,ok])=>`<label><input type="radio" name="tpl" value="${n}"${st.tpl===n?" checked":""}${ok&&!st.locked?"":" disabled"}><span><b>${n}</b><br><span class="note">${d}</span></span></label>`).join("");
+ const fit=FIT.map(f=>`<div class="fit"><b>${f.sec}</b> · ${f.why}<br><span class="note">Copilot suggests: ${f.sug}</span><div class="acts">${st.fit[f.id]?`<span class="lockd">${st.fit[f.id]}</span>`:`<button class="btn sm" data-fit="${f.id}" data-v="Marked not applicable">${f.sug}</button><button class="btn sm ghost" data-fit="${f.id}" data-v="Kept">Keep section</button>`}</div></div>`).join("");
+ const red=RED.map(r=>`<div class="fit"><b>Redundancy</b> · ${r.txt}<br><span class="note">Copilot suggests: ${r.sug}</span><div class="acts">${st.red[r.id]?`<span class="lockd">${st.red[r.id]}</span>`:`<button class="btn sm" data-red="${r.id}" data-v="Applied">Apply</button><button class="btn sm ghost" data-red="${r.id}" data-v="Kept both">Keep both</button>`}</div></div>`).join("");
+ const rows=SHELL.map(([a,b,c,d])=>`<tr><td><b>${a}</b></td><td>${b}</td><td>${c}</td><td${/missing/i.test(d)?' class="miss"':""}>${st.locked&&!/missing/i.test(d)?"Locked":d}</td></tr>`).join("");
+ $("other").innerHTML=`<h2>CSR shell</h2><p class="lede">${st.locked?"Shell approved and locked":"Review sections, then approve and lock"}</p><div class="grid"><div>
+ <div class="panel" style="margin-bottom:16px"><h3>Approved template library</h3><div class="tpl">${tpl}</div></div>
+ <h3>CSR sections</h3><div class="scroll"><table><thead><tr><th>CSR sections</th><th>Mapped sources</th><th>Owner</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="bar" style="margin-top:14px"><button class="btn" data-lock="1"${open||st.locked?" disabled":""}>${st.locked?"Shell locked":"Approve and lock shell"}</button></div>
+ </div><aside class="panel ai"><h3>Copilot here</h3>${S[1][3].map(a=>`<p>${esc(a)}</p>`).join("")}</aside></div>`}
+$("other").addEventListener("click",e=>{if(st.stage!==2)return;const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.fit){st.fit[b.dataset.fit]=b.dataset.v;log("Writer",`${FIT.find(f=>f.id===b.dataset.fit).sec}: ${b.dataset.v.toLowerCase()}`);stage2()}
+ else if(b.dataset.red){st.red[b.dataset.red]=b.dataset.v;log("Writer",`Redundancy: ${b.dataset.v.toLowerCase()}`);stage2()}
+ else if(b.dataset.lock){st.locked=true;log("Writer",`Approved and locked CSR shell (${st.tpl})`);stage2()}});
+$("other").addEventListener("change",e=>{if(st.stage===2&&e.target.name==="tpl"){st.tpl=e.target.value;stage2()}});
 function show(n){st.stage=n;renderRail();$("s5").classList.toggle("hide",n!==5);$("other").classList.toggle("hide",n===5);
- if(n!==5){const [name,who,body,ai]=S[n-1];$("other").innerHTML=`<h2>${n}. ${esc(name)}</h2><p class="lede">Lead: ${esc(who)}. Clickable illustration; live AI is in Stage 5.</p><div class="grid"><div>${body}</div><aside class="panel ai"><h3>Copilot's role here</h3>${ai.map(a=>`<p>${esc(a)}</p>`).join("")}</aside></div>`}}
+ if(n===1){stage1();return}
+ if(n===2){stage2();return}
+ if(n!==5){const [name,who,body,ai]=S[n-1];$("other").innerHTML=`<h2>${esc(name)}</h2><div class="grid" style="margin-top:14px"><div>${body}</div><aside class="panel ai"><h3>Copilot here</h3>${ai.map(a=>`<p>${esc(a)}</p>`).join("")}</aside></div>`}}
 $("rail").addEventListener("click",e=>{const b=e.target.closest("[data-n]");if(b)show(+b.dataset.n)});
 renderRail();renderSrc();renderParas();log("System","Loaded synthetic study CX-301: 5 TFLs and SAR excerpt");
 window.claude?.use?.("sample").then(s=>{sample=s}).catch(()=>{sample=null});
