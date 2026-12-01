@@ -98,26 +98,45 @@ select,.ver{font:inherit;font-size:15px;border:1px solid var(--line);border-radi
 .below{margin-top:22px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.cell{transition:none}}
+.top .pv{margin-left:auto;align-self:center}
+.nav{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:12px;align-items:center;margin-top:24px;padding-top:14px;border-top:1px solid var(--line)}
+.rail button:disabled{opacity:.5;cursor:not-allowed;border-style:dashed}
+.scrim{position:fixed;inset:0;background:rgba(10,20,15,.5);z-index:30;display:grid;place-items:center;padding:16px}
+.dlg{background:var(--bg);color:var(--ink);border-radius:10px;padding:20px 22px;max-width:520px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.dlg h3{font-size:20px;margin:0 0 6px}
+.dlg .acts{justify-content:flex-end;margin-top:18px}
+.drawer{position:fixed;top:0;right:0;height:100%;width:min(640px,94vw);background:var(--bg);color:var(--ink);border-left:3px solid var(--g);box-shadow:-10px 0 30px rgba(0,0,0,.2);z-index:20;display:flex;flex-direction:column}
+.drawer .dh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.drawer .dh h3{margin:0;flex:1;font-size:18px}
+.drawer .db{overflow:auto;padding:6px 22px 30px}
+.doc h4{font-size:17px;margin:22px 0 6px;color:var(--g)}
+.doc h5{font-size:15px;margin:14px 0 4px}
+.doc p{margin:0 0 8px;font-size:15px}
+.doc .ph{color:var(--mute);font-style:italic}
+.doc .st{font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:99px;padding:0 8px;margin-left:6px;color:var(--mute);vertical-align:2px}
+.doc table{font-size:13px;margin:4px 0 12px}
+.aiinfo{position:relative;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#7a4a00;background:#fff4dc;border:1px solid #e6c27a;border-radius:99px;padding:0 8px;cursor:help}
+.aiinfo .tip{display:none;position:absolute;left:0;top:calc(100% + 6px);width:270px;background:#14201a;color:#fff;font-weight:500;font-size:13px;line-height:1.45;padding:8px 10px;border-radius:6px;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.aiinfo:hover .tip,.aiinfo:focus .tip,.aiinfo:focus-within .tip{display:block}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-  <div class="top"><h1>CSR Copilot</h1></div>
+  <div class="top"><h1>CSR Copilot</h1><button class="btn ghost sm pv" id="prevBtn" aria-haspopup="dialog">Preview CSR</button></div>
   <nav class="rail" id="rail" aria-label="CSR authoring stages"></nav>
 </div></header>
 <main class="wrap">
   <section id="s5">
     <h2>Efficacy and safety results</h2>
+    <p class="lede" id="lede5">Draft with AI, edit, then send for approval</p>
     <div class="grid">
       <div>
         <div id="pane-draft">
           <div class="bar">
-            <button class="btn" id="go">Copilot draft</button>
+            <button class="btn" id="go">Draft with AI</button>
             <button class="btn ghost" id="send" disabled>Send to Biostatistician</button>
             <span class="status" id="stat">No draft yet</span>
           </div>
-          <label for="steer" class="note">Instruction (optional)</label>
-          <input type="text" id="steer" placeholder="e.g. keep it brief">
           <p class="note" id="mode"></p>
           <div id="paras"></div>
         </div>
@@ -126,15 +145,18 @@ select,.ver{font:inherit;font-size:15px;border:1px solid var(--line);border-radi
         <h3>Sources (read-only)</h3>
         <div class="tabs" id="srcTabs" role="tablist"></div>
         <div id="src"></div>
-        <p class="cap">Validated TFLs · synthetic data</p>
+        <p class="cap">Released TFLs · dummy data</p>
       </aside>
     </div>
+    <div class="nav"><span class="note" id="nav5note"></span><button class="btn" id="next5" disabled>Next</button></div>
     <div class="below">
       <div class="panel"><h3>Audit trail</h3><ul class="log" id="log"></ul></div>
     </div>
   </section>
   <section id="other" class="hide"></section>
 </main>
+<div id="drawer" class="drawer hide" role="dialog" aria-modal="true" aria-labelledby="dwT"></div>
+<div id="modal" class="scrim hide"></div>
 <script>
 {
 const C={"rand.v":"240","rand.p":"240","comp.v.n":"222","comp.v.pct":"92.5","comp.p.n":"219","comp.p.pct":"91.3","disc.v.n":"18","disc.v.pct":"7.5","disc.p.n":"21","disc.p.pct":"8.8","discae.v.n":"6","discae.v.pct":"2.5","discae.p.n":"4","discae.p.pct":"1.7",
@@ -178,69 +200,69 @@ function checkAI(text){const f=[];const toks=[...text.matchAll(/\[\[([^\]]+)\]\]
  return f.filter((x,i,a)=>a.findIndex(y=>y[1]===x[1])===i)}
 function checkHuman(text){const f=[];const bad=strays(text).filter(n=>!NUMS.has(Number(n.t)));if(bad.length)f.push(["fix",`Not in any TFL: ${bad.map(n=>n.t).join(", ")}`]);const w=text.match(INTERP);if(w)f.push(["review",`Interpretation ("${w[0]}"): writer decides`]);return f}
 function flagsHTML(f){return f.length?`<ul class="flags">${f.map(([k,m])=>`<li class="${k}">${esc(m)}</li>`).join("")}</ul>`:`<p class="note" style="margin:8px 0 0">No flags.</p>`}
-function renderParas(){const P=st.paras;$("paras").innerHTML=P.map((p,i)=>{const f=p.human?checkHuman(p.text):checkAI(p.text);p.fix=f.some(x=>x[0]==="fix");
+const tag5={ai:"AI draft",edited:"Edited by writer",review:"With Biostatistician",approved:"Approved",changes:"Changes requested"};
+function flags5(p){return p.human?checkHuman(p.text):checkAI(p.text)}
+function done5(){return st.paras.length>0&&st.paras.every(p=>p.status==="approved")}
+function renderParas(){const P=st.paras;$("paras").innerHTML=P.length?P.map((p,i)=>{const f=flags5(p),locked=p.status==="review"||p.status==="approved";
  const body=p.editing?`<textarea id="ed${i}" rows="5">${esc(p.human?p.text:plain(p.text))}</textarea>`:`<div>${p.human?markNums(p.text,true):render(p.text)}</div>`;
- const tag=p.human?"Edited by writer":"AI draft";const s={acc:"Accepted",rej:"Rejected",review:"With Biostatistician",approved:"Approved",changes:"Changes requested"}[p.state]||"Pending writer";
- const locked=p.state==="review"||p.state==="approved";
- const cm=p.state==="changes"&&p.comment?`<p class="note" style="margin:8px 0 0"><b>Biostatistician:</b> ${esc(p.comment)}</p>`:"";
- const rv=p.state==="review"?`<div class="panel" style="margin-top:10px;padding:12px"><b style="font-size:14px">Biostatistician review</b><br><label class="note" for="cm5-${i}">Comment (needed to request changes)</label><input type="text" id="cm5-${i}" placeholder="e.g. report LS means with SE">${p.err?'<p class="note" style="color:var(--bad);margin:4px 0 0">Add a comment to request changes</p>':""}<div class="acts"><button class="btn sm" data-a="ok" data-i="${i}">Approve</button><button class="btn sm ghost" data-a="chg" data-i="${i}">Request changes</button></div></div>`:"";
- const acts=locked?"":p.editing?`<button class="btn sm" data-a="save" data-i="${i}">Save edit</button>`:`<button class="btn sm" data-a="acc" data-i="${i}">Accept</button><button class="btn sm ghost" data-a="edit" data-i="${i}">Edit</button><button class="btn sm ghost" data-a="rej" data-i="${i}">Reject</button>`;
- return `<div class="para ${p.state==="approved"?"acc":p.state==="acc"?"acc":p.state==="rej"?"rej":""}"><div class="sec"><span>${esc(p.section)}</span><span class="tag">${tag}</span><span class="tag">${s}</span></div>${body}${cm}${flagsHTML(f)}${rv}<div class="acts">${acts}</div></div>`}).join("");
- const live=P.filter(p=>p.state!=="rej"),inRev=P.some(p=>p.state==="review"),allOk=live.length&&live.every(p=>p.state==="approved");
- const decided=P.length&&P.every(p=>["acc","rej","approved"].includes(p.state)),blocked=P.some(p=>p.state==="acc"&&p.fix);
- $("send").disabled=!decided||blocked||inRev||allOk||!P.some(p=>p.state==="acc");
- if(st.released)$("go").disabled=inRev||allOk;
- $("stat").textContent=!P.length?"No draft yet":allOk?"Approved by Biostatistician":inRev?"With Biostatistician":P.some(p=>p.state==="changes")?"Changes requested":blocked?"Fix red flags before review":decided?"Ready to send":`${P.filter(p=>!["acc","rej","approved"].includes(p.state)).length} to review`}
+ const cm=p.status==="changes"&&p.comment?`<p class="note" style="margin:8px 0 0"><b>Biostatistician:</b> ${esc(p.comment)}</p>`:"";
+ const rv=p.status==="review"?`<div class="panel" style="margin-top:10px;padding:12px"><b style="font-size:14px">Biostatistician review</b><br><label class="note" for="cm5-${i}">Comment (needed to request changes)</label><input type="text" id="cm5-${i}" placeholder="e.g. report LS means with SE">${p.err?'<p class="note" style="color:var(--bad);margin:4px 0 0">Add a comment to request changes</p>':""}<div class="acts"><button class="btn sm" data-a="ok" data-i="${i}">Approve</button><button class="btn sm ghost" data-a="chg" data-i="${i}">Request changes</button></div></div>`:"";
+ const acts=locked?"":p.editing?`<button class="btn sm" data-a="save" data-i="${i}">Save edit</button>`:`<button class="btn sm ghost" data-a="edit" data-i="${i}">Edit</button>`;
+ return `<div class="para${p.status==="approved"?" acc":""}"><div class="sec"><span>${esc(p.section)}</span><span class="tag">${tag5[p.status]}</span></div>${body}${cm}${p.editing?"":flagsHTML(f)}${rv}<div class="acts">${acts}</div></div>`}).join(""):'<p class="note">Not drafted yet</p>';
+ const inRev=P.some(p=>p.status==="review"),allOk=done5();
+ const ready=P.length&&!inRev&&!allOk&&P.every(p=>p.status==="approved"||((p.status==="ai"||p.status==="edited")&&!p.editing&&!flags5(p).some(x=>x[0]==="fix")));
+ $("send").disabled=!ready;
+ const go=$("go");go.textContent=P.length?"Redraft":"Draft with AI";if(st.released&&!st.busy5)go.disabled=inRev||allOk;
+ const txt=!P.length?"No draft yet":allOk?"Approved by Biostatistician":inRev?"With Biostatistician for approval":P.some(p=>p.status==="changes")?"Changes requested by Biostatistician":ready?"Ready to send":"Edit or fix flags before sending";
+ $("stat").textContent=txt;$("lede5").textContent=allOk?"Approved by Biostatistician":"Draft with AI, edit, then send for approval";
+ $("next5").disabled=!allOk;$("nav5note").textContent=allOk?"":"Unlocks after Biostatistician approval"}
 function renderSrc(){$("srcTabs").innerHTML=[...T.map(t=>t.id),"SAR"].map(id=>`<button role="tab" data-s="${id}" aria-selected="${st.src===id}">${id==="SAR"?"SAR":"Table "+id}</button>`).join("");
  if(st.src==="SAR"){$("src").innerHTML=`<p style="font-size:15px">${esc(SAR)}</p>`;return}
  const t=T.find(x=>x.id===st.src);$("src").innerHTML=`<p style="font-weight:700;font-size:14px;margin:0 0 6px">Table ${esc(t.id)}. ${esc(t.title)}</p><div class="scroll"><table><thead><tr>${t.head.map((h,i)=>`<th class="${i?"n":""}">${esc(h)}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map((c,i)=>i?`<td class="n">${esc(c).replace(/\{([^}]+)\}/g,(a,id)=>`<span class="cell" id="cell-${esc(id)}">${esc(C[id])}</span>`)}</td>`:`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
 function jump(id){const t=T.find(x=>x.rows.some(r=>r.some(c=>c.includes("{"+id+"}"))));if(!t)return;st.src=t.id;renderSrc();const el=document.getElementById("cell-"+id);if(el){el.classList.add("hit");el.scrollIntoView({block:"nearest",behavior:"smooth"});setTimeout(()=>el.classList.remove("hit"),2200)}}
 const EXAMPLE=[
-{section:"11.4.1.1 Primary endpoint",text:"At Week 12, the LS mean change from baseline in seated SBP was [[sbp.lsm.v]] mmHg with Veltarin and [[sbp.lsm.p]] mmHg with placebo (n=[[sbp.n.v]] and [[sbp.n.p]]). The between-group difference was [[sbp.diff]] mmHg (95% CI [[sbp.lcl]], [[sbp.ucl]]; p[[sbp.p]])."},
-{section:"11.4.1.2 Key secondary endpoints",text:"Within the fixed testing sequence, the difference in change from baseline in seated DBP was [[dbp.diff]] mmHg (95% CI [[dbp.lcl]], [[dbp.ucl]]; p[[dbp.p]]). SBP below 140 mmHg at Week 12 was reached by [[ctl.v.n]] ([[ctl.v.pct]]%) patients with Veltarin and [[ctl.p.n]] ([[ctl.p.pct]]%) with placebo (OR [[ctl.or]]; 95% CI [[ctl.lcl]], [[ctl.ucl]]; p[[ctl.p]])."},
-{section:"11.4.1.3 Exploratory endpoint",text:"The difference in change from baseline in office SBP at Week 4 was [[wk4.diff]] mmHg (95% CI [[wk4.lcl]], [[wk4.ucl]]; nominal p[[wk4.p]])."},
-{section:"12.2.1 Overview of adverse events",text:"TEAEs were reported by [[ae.any.v.n]] ([[ae.any.v.pct]]%) patients with Veltarin and [[ae.any.p.n]] ([[ae.any.p.pct]]%) with placebo. Serious AEs occurred in [[sae.v.n]] ([[sae.v.pct]]%) and [[sae.p.n]] ([[sae.p.pct]]%) patients, respectively, and no deaths were reported."},
-{section:"12.2.2 Common adverse events",text:"The most frequent TEAE with Veltarin was dizziness, reported by [[dizz.v.n]] ([[dizz.v.pct]]%) patients versus [[dizz.p.n]] ([[dizz.p.pct]]%) with placebo, followed by headache in [[head.v.n]] ([[head.v.pct]]%) versus [[head.p.n]] ([[head.p.pct]]%) patients."}];
-function prompt(){const cells=Object.keys(C).map(id=>`${id} = ${C[id]} (${LBL[id]})`).join("\n");
+{section:"11.4.1.1 Primary endpoint",text:"At Week 12, the LS mean change from baseline in seated SBP was [[sbp.lsm.v]] mmHg with Veltarin and [[sbp.lsm.p]] mmHg with placebo (n=[[sbp.n.v]] and [[sbp.n.p]]). The between-group difference was [[sbp.diff]] mmHg (95% CI [[sbp.lcl]], [[sbp.ucl]]; p[[sbp.p]]) (Table 14.2.1)."},
+{section:"11.4.1.2 Key secondary endpoints",text:"Within the fixed testing sequence, the difference in change from baseline in seated DBP was [[dbp.diff]] mmHg (95% CI [[dbp.lcl]], [[dbp.ucl]]; p[[dbp.p]]). SBP below 140 mmHg at Week 12 was reached by [[ctl.v.n]] ([[ctl.v.pct]]%) patients with Veltarin and [[ctl.p.n]] ([[ctl.p.pct]]%) with placebo (OR [[ctl.or]]; 95% CI [[ctl.lcl]], [[ctl.ucl]]; p[[ctl.p]]) (Table 14.2.3)."},
+{section:"11.4.1.3 Exploratory endpoint",text:"The difference in change from baseline in office SBP at Week 4 was [[wk4.diff]] mmHg (95% CI [[wk4.lcl]], [[wk4.ucl]]; nominal p[[wk4.p]]) (Table 14.2.2)."},
+{section:"12.2.1 Overview of adverse events",text:"TEAEs were reported by [[ae.any.v.n]] ([[ae.any.v.pct]]%) patients with Veltarin and [[ae.any.p.n]] ([[ae.any.p.pct]]%) with placebo. Serious AEs occurred in [[sae.v.n]] ([[sae.v.pct]]%) and [[sae.p.n]] ([[sae.p.pct]]%) patients, respectively, and no deaths were reported (Table 14.3.1)."},
+{section:"12.2.2 Common adverse events",text:"The most frequent TEAE with Veltarin was dizziness, reported by [[dizz.v.n]] ([[dizz.v.pct]]%) patients versus [[dizz.p.n]] ([[dizz.p.pct]]%) with placebo, followed by headache in [[head.v.n]] ([[head.v.pct]]%) versus [[head.p.n]] ([[head.p.pct]]%) patients (Table 14.3.2)."}];
+function cellList(){return Object.keys(C).map(id=>`${id} = ${C[id]} (${LBL[id]})`).join("\n")}
+function prompt(){
  return `You draft descriptive results text for a Clinical Study Report (ICH E3 sections 11.4.1 efficacy and 12.2 adverse events). The study is SYNTHETIC: Veltarin 20 mg vs placebo, Phase III, hypertension.
 RULES
 1. Never type a digit for a result. Every result value must be written as a token [[cell-id]] using an id from CELLS; the token is replaced by the exact cell value (signs and "<" included, so write "p[[sbp.p]]" not "p=[[sbp.p]]"). Words like "Week 12" and "95% CI" are allowed.
 2. Describe, do not interpret: no claims about clinical meaningfulness, superiority, robustness, tolerability or importance.
 3. Follow the SAR: the primary and two key secondary endpoints were tested in a fixed sequence; exploratory p-values are nominal and must be called "nominal".
 4. Always give the estimate and 95% CI tokens next to any p-value token. Negative changes are reductions.
-5. Return only JSON: {"paragraphs":[{"section":"11.4.1.1 Primary endpoint","text":"..."}]} with 5 short paragraphs: primary endpoint; key secondary endpoints; exploratory endpoint; overview of adverse events; common adverse events.
-${$("steer").value.trim()?"WRITER INSTRUCTION: "+$("steer").value.trim()+"\n":""}SAR
+5. End each paragraph with its source table in brackets, e.g. "(Table 14.2.1)". Tables: 14.2.1 primary, 14.2.2 secondary and exploratory, 14.3.1 adverse event overview, 14.3.2 common adverse events.
+6. Return only JSON: {"paragraphs":[{"section":"11.4.1.1 Primary endpoint","text":"..."}]} with 5 short paragraphs: 11.4.1.1 primary endpoint; 11.4.1.2 key secondary endpoints; 11.4.1.3 exploratory endpoint; 12.2.1 overview of adverse events; 12.2.2 common adverse events.
+SAR
 ${SAR}
 CELLS
-${cells}`}
+${cellList()}`}
 function parse(txt){const a=txt.indexOf("{"),b=txt.lastIndexOf("}");const o=JSON.parse(txt.slice(a,b+1));if(!Array.isArray(o.paragraphs))throw new Error("format");return o.paragraphs.filter(p=>p&&typeof p.text==="string").slice(0,8).map(p=>({section:String(p.section||"Results"),text:p.text}))}
-function load(list,who){st.paras=list.map(p=>({...p,state:"",human:false}));st.sent=false;log(who,`Drafted ${list.length} paragraphs from Tables 14.2.1–14.3.2 and the SAR`);renderParas()}
-async function draft(){if(!st.released){gate5();return}const b=$("go");b.disabled=true;b.textContent="Drafting…";$("mode").textContent="";
- try{if(!sample)throw {code:"none"};const r=await sample(prompt(),{modelTier:"default"});load(parse(r.text),"Copilot (Claude)");$("mode").textContent="Live draft · Claude"}
- catch(e){load(EXAMPLE,"Copilot (recorded example)");$("mode").textContent="Recorded example (live AI unavailable here)"}
- b.disabled=false;b.textContent="Redraft"}
+function load(list,who){const old=st.paras;
+ st.paras=list.map(p=>{const keep=old.find(o=>o.section===p.section&&(o.status==="review"||o.status==="approved"));return keep||{...p,status:"ai",human:false,editing:false,comment:""}});
+ log(who,`Drafted ${list.length} results paragraphs from Tables 14.2.1–14.3.2 and the SAR`);renderParas()}
+async function draft(){if(!st.released){gate5();return}const b=$("go");st.busy5=true;b.disabled=true;b.textContent="Drafting…";$("mode").textContent="";
+ try{if(!sample)throw {code:"none"};const r=await sample(prompt(),{modelTier:"default"});load(parse(r.text),"AI draft (Claude)")}
+ catch(e){load(EXAMPLE,"AI draft (recorded example)");$("mode").textContent="Recorded example (live AI unavailable here)"}
+ st.busy5=false;b.disabled=false;renderParas()}
 $("go").addEventListener("click",draft);
 $("paras").addEventListener("click",e=>{const n=e.target.closest(".num");if(n){jump(n.dataset.c);return}
  const a=e.target.closest("[data-a]");if(!a)return;const i=+a.dataset.i,p=st.paras[i],k=a.dataset.a;
- if(k==="acc"){p.state="acc";log("Medical Writer",`Accepted ${p.section}`)}
- if(k==="rej"){p.state="rej";log("Medical Writer",`Rejected ${p.section}`)}
  if(k==="edit"){p.editing=true}
- if(k==="save"){p.text=$("ed"+i).value;p.human=true;p.editing=false;p.state="";log("Medical Writer",`Edited ${p.section}; numbers rechecked against TFLs`)}
- if(k==="ok"){p.state="approved";p.err=false;log("Biostatistician",`Approved ${p.section}`);const L=st.paras.filter(x=>x.state!=="rej");if(L.every(x=>x.state==="approved"))log("System","Results sections approved; ready for Stage 6")}
- if(k==="chg"){const c=$("cm5-"+i).value.trim();if(!c)p.err=true;else{p.err=false;p.state="changes";p.comment=c;log("Biostatistician",`Requested changes to ${p.section}: ${c}`)}}
+ if(k==="save"){p.text=$("ed"+i).value;p.human=true;p.editing=false;p.status="edited";log("Medical Writer",`Edited ${p.section}; numbers rechecked against TFLs`)}
+ if(k==="ok"){p.status="approved";p.err=false;log("Biostatistician",`Approved ${p.section}`);if(done5())log("System","Results sections approved; ready for Stage 6")}
+ if(k==="chg"){const c=$("cm5-"+i).value.trim();if(!c)p.err=true;else{p.err=false;p.status="changes";p.comment=c;log("Biostatistician",`Requested changes to ${p.section}: ${c}`)}}
  renderParas()});
-$("send").addEventListener("click",()=>{const S5=st.paras.filter(p=>p.state==="acc");S5.forEach(p=>{p.state="review";p.comment=""});log("Medical Writer",`Sent ${S5.length} paragraph(s) to Biostatistician for approval`);renderParas()});
+$("send").addEventListener("click",()=>{const L=st.paras.filter(p=>p.status!=="approved");L.forEach(p=>{p.status="review";p.comment=""});log("Medical Writer",`Sent ${L.length} paragraph(s) to Biostatistician for approval`);renderParas()});
+$("next5").addEventListener("click",()=>{if(done5())show(6)});
 $("srcTabs").addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(b){st.src=b.dataset.s;renderSrc()}});
-const S=[
-["Source documents","Medical Writer","",["✓ Tags type and version, flags duplicates and gaps","Guardrail: confidentiality confirmed before upload"]],
-["CSR shell","Medical Writer","",["✓ Builds the shell and maps sources to sections","Guardrail: only approved, current templates","✕ Doesn't decide content scope"]],
-["Methods and study information","Medical Writer","",["✓ Drafts §5–9 from protocol and SAP, every sentence sourced","Guardrail: every number must match its cited source","Guardrail: Biostatistician approval before moving on"]],
-["Statistical outputs (TFLs and SAR)","Biostatistician","",["✕ Never generates or edits TFLs or numbers","✓ Reads released TFLs to link text to cells","Guardrail: only locked, released versions reach drafting"]],
-null,
-["Synopsis and conclusions","Medical Writer","",["✓ Summarises findings from the results","✕ Conclusions are written by the writer","Guardrail: numbers in conclusions checked against TFLs","Guardrail: Clinical Development review required"]],
-["Review and QC","Review team","",["✓ Checks numbers and references across the whole CSR","✓ Groups comments and flags conflicts","Guardrail: AI-drafted text stays marked for every reviewer","✕ No AI approvals: humans resolve every item"]],
-["Sign-off and handover","Medical Writer","",["✓ Checks completeness before handover","Guardrail: sign-off unlocks only after Review and QC is complete","✕ No AI approvals: all four reviewers sign off"]]];
-function renderRail(){$("rail").innerHTML=S.map((s,i)=>{const n=i+1,name=s?s[0]:"Efficacy and safety results";return `<button data-n="${n}" aria-current="${st.stage===n}"><b>Stage ${n}</b>${esc(name)}</button>`}).join("")}
+const S=["Source documents","CSR shell","Methods and study information","Statistical outputs (TFLs and SAR)","Efficacy and safety results","Synopsis and conclusions","Review & Quality Check","Sign-off and handover"];
+function lockedStage(n){return (n===7&&!done6())||(n===8&&(!done6()||!done7()))}
+function renderRail(){$("rail").innerHTML=S.map((name,i)=>{const n=i+1,lk=lockedStage(n);return `<button data-n="${n}" aria-current="${st.stage===n}"${lk?` disabled title="Locked until Stage ${n-1} is complete"`:""}><b>Stage ${n}${lk?" · locked":""}</b>${esc(name)}</button>`}).join("")}
+function nav(n,ok,label,note){return `<div class="nav">${!ok&&note?`<span class="note">${esc(note)}</span>`:""}<button class="btn" data-next="${n}"${ok?"":" disabled"}>${esc(label||"Next")}</button></div>`}
 const TYPES=["Protocol","Protocol amendment","SAP","TFL package","Statistical Analysis Report","Sample CRF","Other"];
 const REQ=["Protocol","SAP","TFL package","Statistical Analysis Report","Sample CRF"];
 st.files=[];st.conf=false;st.req=new Set();let fid=0;
@@ -249,24 +271,32 @@ function guessVer(n){const m=n.match(/v(?:er(?:sion)?)?[ _.-]?(\d+(?:\.\d+)?)/i)
 function addFiles(list,who){list.forEach(f=>st.files.push({id:++fid,name:f.name,size:f.size,type:guessType(f.name),ver:guessVer(f.name)}));log(who,`Added ${list.length} file(s); type and version auto-tagged`);stage1()}
 function isDup(f){return st.files.some(g=>g.id!==f.id&&g.id<f.id&&((g.name===f.name)||(f.type!=="Other"&&g.type===f.type&&g.ver&&g.ver===f.ver)))}
 function size(b){return b>=1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round(b/1024))+" KB"}
-function stage1(){const ok=st.conf;
+function done1(){return REQ.every(r=>st.files.some(x=>x.type===r&&!isDup(x))||st.req.has(r))}
+function stage1(){
  const rows=st.files.map(f=>`<tr><td style="min-width:230px">${esc(f.name).replace(/_/g,"_<wbr>")}<br><span class="note">${size(f.size)}</span></td><td><select data-f="${f.id}" aria-label="Document type">${TYPES.map(t=>`<option value="${t}"${t===f.type?" selected":""}>${t==="Statistical Analysis Report"?"SAR":t}</option>`).join("")}</select></td><td><input class="ver" data-v="${f.id}" aria-label="Version" value="${esc(f.ver)}" placeholder="v1.0"></td><td>${isDup(f)?'<span class="dup">Duplicate</span>':'OK'}</td><td><button class="btn sm ghost" data-rm="${f.id}" aria-label="Remove ${esc(f.name)}" style="min-width:36px">✕</button></td></tr>`).join("");
  const chk=REQ.map(r=>{const f=st.files.find(x=>x.type===r&&!isDup(x));return `<li><span>${r}</span>${f?`<span class="got">Received${f.ver?" · "+esc(f.ver):""}</span>`:st.req.has(r)?'<span class="note">Requested</span>':`<button class="btn sm" data-req="${r}">Missing · request</button>`}</li>`}).join("");
  const got=REQ.filter(r=>st.files.some(x=>x.type===r&&!isDup(x))).length;
  $("other").innerHTML=`<h2>Source documents</h2><p class="lede">${got} of ${REQ.length} required documents received</p><div class="grid"><div>
- <label class="conf"><input type="checkbox" id="conf"${ok?" checked":""}> I confirm these files contain no unblinded or patient-identifiable data</label>
- <div class="bar" style="margin-top:14px"><label class="btn${ok?"":" off"}" for="up">Upload source documents</label><input type="file" id="up" multiple class="hide"${ok?"":" disabled"}><button class="btn ghost" data-demo="1"${ok?"":" disabled"}>Use synthetic CX-301 files</button></div>
+ <div class="bar"><button class="btn" data-upl="1">Upload source documents</button><input type="file" id="up" multiple class="hide"><button class="btn ghost" data-demo="1">Use dummy data</button></div>
  ${st.files.length?`<div class="scroll"><table><thead><tr><th>File</th><th>Type</th><th>Version</th><th>Check</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="note">No files yet</p>'}
- </div><aside class="panel"><h3>Required documents</h3><ul class="chk">${chk}</ul><h3 style="margin-top:18px">Copilot here</h3><div class="ai">${S[0][3].map(a=>`<p>${esc(a)}</p>`).join("")}</div></aside></div>`}
+ </div><aside class="panel"><h3>Required documents</h3><ul class="chk">${chk}</ul></aside></div>${nav(1,done1(),"Next","Receive or request every required document")}`}
+function confirmUpload(kind){const m=$("modal");m.dataset.kind=kind;
+ m.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">Before you ${kind==="demo"?"load dummy data":"upload"}</h3><p class="note" style="margin:0 0 12px">Confirm for this batch of files.</p><label class="conf"><input type="checkbox" id="dlgChk"> I confirm these files contain no unblinded or patient-identifiable data</label><div class="acts"><button class="btn ghost" data-dlg="cancel">Cancel</button><button class="btn" data-dlg="ok" disabled>Continue</button></div></div>`;
+ m.classList.remove("hide");$("dlgChk").focus()}
+function closeModal(){const m=$("modal");m.classList.add("hide");m.innerHTML=""}
+$("modal").addEventListener("change",e=>{if(e.target.id==="dlgChk")document.querySelector('[data-dlg="ok"]').disabled=!e.target.checked});
+$("modal").addEventListener("click",e=>{const m=$("modal");if(e.target===m){closeModal();return}const b=e.target.closest("[data-dlg]");if(!b)return;
+ if(b.dataset.dlg==="cancel"){closeModal();return}
+ const kind=m.dataset.kind;closeModal();log("Writer","Confirmed no unblinded or patient-identifiable data");
+ if(kind==="demo")addFiles(DEMO.map(([name,size])=>({name,size})),"Writer (dummy data)");else{const u=$("up");if(u)u.click()}});
 const DEMO=[["CX-301_Protocol_v3.0.pdf",2516582],["CX-301_Protocol_Amendment_2_v1.0.pdf",612352],["CX-301_SAP_v2.0.docx",884736],["CX-301_TFL_package_final.pdf",4404019],["CX-301_SAR_v1.0.docx",471040],["CX-301_SAP_v2.0_copy.docx",884736]];
 $("other").addEventListener("change",e=>{const t=e.target;if(st.stage!==1)return;
- if(t.id==="conf"){st.conf=t.checked;if(t.checked)log("Writer","Confirmed no unblinded or patient-identifiable data");stage1()}
- else if(t.id==="up"&&t.files.length){addFiles([...t.files],"Writer")}
+ if(t.id==="up"&&t.files.length){addFiles([...t.files],"Writer")}
  else if(t.dataset.f){const f=st.files.find(x=>x.id==+t.dataset.f);f.type=t.value;log("Writer",`Retagged ${f.name} as ${f.type}`);stage1()}
- else if(t.dataset.v){const f=st.files.find(x=>x.id==+t.dataset.v);f.ver=t.value.trim();stage1()}
- else if(t.name==="tpl"){log("Writer",`Selected ${t.value}`)}});
+ else if(t.dataset.v){const f=st.files.find(x=>x.id==+t.dataset.v);f.ver=t.value.trim();stage1()}});
 $("other").addEventListener("click",e=>{if(st.stage!==1)return;const b=e.target.closest("button");if(!b)return;
- if(b.dataset.demo){addFiles(DEMO.map(([name,size])=>({name,size})),"Writer (synthetic set)")}
+ if(b.dataset.upl){confirmUpload("upload")}
+ else if(b.dataset.demo){confirmUpload("demo")}
  else if(b.dataset.rm){st.files=st.files.filter(x=>x.id!=+b.dataset.rm);stage1()}
  else if(b.dataset.req){st.req.add(b.dataset.req);log("Writer",`Requested ${b.dataset.req} from Clinical Development`);stage1()}});
 const TPL=[["Sponsor CSR template v1.4","ICH E3 structure · approved by Medical Writing lead",true],["Abbreviated CSR template v1.0","Shortened report · approved",true]];
@@ -274,21 +304,14 @@ const FIT=[{id:"pk",sec:"§9.5.4 Drug concentration measurements",why:"No PK sam
 const RED=[{id:"des",txt:"Study design appears in both §9.1 and §2 Synopsis",sug:"Full text in §9.1, one-line summary in §2"}];
 const SHELL=[["§1, §3, §4 Front matter","Protocol title page","Medical Writer","Shell ready"],["§5–9 Background and methods","Protocol §3–9 · SAP §9","Medical Writer · Biostatistician (§9.7–9.8)","4 reusable passages found"],["§10–12 Results","TFL 14.1.1–14.3.2 · SAR","Medical Writer · Biostatistician","Ready for drafting"],["§2, §13 Synopsis and conclusions","Results sections","Medical Writer","Writer-led"],["§14–16 Tables and appendices","TFL package · Protocol · Sample CRF","Biostatistician · Medical Writer","Sample CRF missing"]];
 st.tpl=TPL[0][0];st.fit={};st.red={};st.locked=false;
-function stage2(){const open=0;
+function stage2(){
  const tpl=TPL.map(([n,d,ok])=>`<label><input type="radio" name="tpl" value="${n}"${st.tpl===n?" checked":""}${ok&&!st.locked?"":" disabled"}><span><b>${n}</b><br><span class="note">${d}</span></span></label>`).join("");
- const fit=FIT.map(f=>`<div class="fit"><b>${f.sec}</b> · ${f.why}<br><span class="note">Copilot suggests: ${f.sug}</span><div class="acts">${st.fit[f.id]?`<span class="lockd">${st.fit[f.id]}</span>`:`<button class="btn sm" data-fit="${f.id}" data-v="Marked not applicable">${f.sug}</button><button class="btn sm ghost" data-fit="${f.id}" data-v="Kept">Keep section</button>`}</div></div>`).join("");
- const red=RED.map(r=>`<div class="fit"><b>Redundancy</b> · ${r.txt}<br><span class="note">Copilot suggests: ${r.sug}</span><div class="acts">${st.red[r.id]?`<span class="lockd">${st.red[r.id]}</span>`:`<button class="btn sm" data-red="${r.id}" data-v="Applied">Apply</button><button class="btn sm ghost" data-red="${r.id}" data-v="Kept both">Keep both</button>`}</div></div>`).join("");
  const rows=SHELL.map(([a,b,c,d])=>`<tr><td><b>${a}</b></td><td>${b}</td><td>${c}</td><td${/missing/i.test(d)?' class="miss"':""}>${st.locked&&!/missing/i.test(d)?"Locked":d}</td></tr>`).join("");
- $("other").innerHTML=`<h2>CSR shell</h2><p class="lede">${st.locked?"Shell locked":"Review sections, then lock"}</p><div class="grid"><div>
- <div class="panel" style="margin-bottom:16px"><h3>Approved template library</h3><div class="tpl">${tpl}</div></div>
+ $("other").innerHTML=`<h2>CSR shell</h2><p class="lede">${st.locked?"Shell locked":"Review the template and sections, then continue"}</p>
+ <div class="panel" style="margin-bottom:16px;max-width:760px"><h3>Approved template library</h3><div class="tpl">${tpl}</div></div>
  <h3>CSR sections</h3><div class="scroll"><table><thead><tr><th>CSR sections</th><th>Mapped sources</th><th>Owner</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
- <div class="bar" style="margin-top:14px"><button class="btn" data-lock="1"${open||st.locked?" disabled":""}>${st.locked?"Shell locked":"Lock shell"}</button></div>
- </div><aside class="panel ai"><h3>Copilot here</h3>${S[1][3].map(a=>`<p>${esc(a)}</p>`).join("")}</aside></div>`}
-$("other").addEventListener("click",e=>{if(st.stage!==2)return;const b=e.target.closest("button");if(!b)return;
- if(b.dataset.fit){st.fit[b.dataset.fit]=b.dataset.v;log("Writer",`${FIT.find(f=>f.id===b.dataset.fit).sec}: ${b.dataset.v.toLowerCase()}`);stage2()}
- else if(b.dataset.red){st.red[b.dataset.red]=b.dataset.v;log("Writer",`Redundancy: ${b.dataset.v.toLowerCase()}`);stage2()}
- else if(b.dataset.lock){st.locked=true;log("Writer",`Locked CSR shell (${st.tpl})`);stage2()}});
-$("other").addEventListener("change",e=>{if(st.stage===2&&e.target.name==="tpl"){st.tpl=e.target.value;stage2()}});
+ ${nav(2,true,"Next")}`}
+$("other").addEventListener("change",e=>{if(st.stage===2&&e.target.name==="tpl"){st.tpl=e.target.value;log("Writer",`Selected ${st.tpl}`);stage2()}});
 const SRC3={
 "P3.1":{doc:"Protocol",sec:"Protocol v3.0 §3.1 Study design",t:"CX-301 is a Phase III, multicentre, randomised, double-blind, placebo-controlled, parallel-group study in adults with stage 1–2 essential hypertension."},
 "P3.2":{doc:"Protocol",sec:"Protocol v3.0 §3.2 Treatment period",t:"After a 2-week single-blind placebo run-in, eligible patients are randomised 1:1 to Veltarin 20 mg or placebo once daily for 12 weeks."},
@@ -312,24 +335,25 @@ function check3(id){const s=st.s3[id],sec=SEC3.find(x=>x.id===id),f=[];
  if(s.human){const ok=srcNums(sec.src),bad=nums3(s.text).filter(n=>!ok.has(n));if(bad.length)f.push(["fix",`Not in sources: ${bad.join(", ")}`])}
  else s.sents.forEach((x,i)=>{const v=(x.src||[]).filter(k=>SRC3[k]);if(!v.length)f.push(["fix",`Sentence ${i+1} has no source`]);else{const ok=srcNums(v),bad=nums3(x.text).filter(n=>!ok.has(n));if(bad.length)f.push(["fix",`Sentence ${i+1}: ${bad.join(", ")} not in its cited source`])}});
  const w=(s.human?s.text:s.sents.map(x=>x.text).join(" ")).match(INTERP);if(w)f.push(["review",`Interpretation ("${w[0]}"): writer decides`]);return f}
-const tag3={"":"Not drafted",ai:"Copilot draft",edited:"Edited by writer",review:"With Biostatistician",approved:"Approved",changes:"Changes requested"};
+const tag3={"":"Not drafted",ai:"AI draft",edited:"Edited by writer",review:"With Biostatistician",approved:"Approved",changes:"Changes requested"};
+function done3(){return SEC3.every(s=>st.s3[s.id].status==="approved")}
+function text3(id){const s=st.s3[id];return s.human?s.text:s.sents.map(x=>x.text).join(" ")}
 function stage3(){const ids=SEC3.map(s=>s.id),S3=st.s3;
- const nApproved=ids.filter(i=>S3[i].status==="approved").length,inReview=ids.some(i=>S3[i].status==="review");
+ const nApproved=ids.filter(i=>S3[i].status==="approved").length,inReview=ids.some(i=>S3[i].status==="review"),busy=ids.some(i=>S3[i].busy),any=ids.some(i=>S3[i].status);
  const ready=ids.every(i=>S3[i].status==="approved"||((S3[i].status==="ai"||S3[i].status==="edited")&&!S3[i].editing&&!check3(i).some(f=>f[0]==="fix")))&&nApproved<ids.length&&!inReview;
- const lede=nApproved===ids.length?"Approved by Biostatistician":inReview?"With Biostatistician for approval":ids.some(i=>S3[i].status==="changes")?"Changes requested by Biostatistician":"Draft with Copilot, edit, then send for approval";
+ const lede=nApproved===ids.length?"Approved by Biostatistician":inReview?"With Biostatistician for approval":ids.some(i=>S3[i].status==="changes")?"Changes requested by Biostatistician":"Draft with AI, edit, then send for approval";
  const cards=SEC3.map(sec=>{const s=S3[sec.id],f=s.status?check3(sec.id):[],locked=s.status==="review"||s.status==="approved";
-  let body;if(s.busy)body='<p class="note">Drafting…</p>';else if(s.editing)body=`<textarea id="ed3-${sec.id}" rows="6">${esc(s.human?s.text:s.sents.map(x=>x.text).join(" "))}</textarea>`;else if(!s.status)body='<p class="note">Not drafted yet</p>';else if(s.human)body=`<p style="margin:0">${esc(s.text)}</p>`;else body=`<p style="margin:0">${s.sents.map(x=>`${esc(x.text)}${(x.src||[]).filter(k=>SRC3[k]).map(k=>`<button class="srcchip" data-src="${k}" title="${esc(SRC3[k].sec)}">${esc(SRC3[k].doc)} ${esc(SRC3[k].sec.split(" ")[2])}</button>`).join("")}`).join(" ")}</p>`;
-  const acts=locked||s.busy?"":s.editing?`<button class="btn sm" data-save3="${sec.id}">Save edit</button>`:`<button class="btn sm" data-draft3="${sec.id}">${s.status?"Redraft":"Copilot draft"}</button>${s.status?`<button class="btn sm ghost" data-edit3="${sec.id}">Edit</button>`:""}`;
+  let body;if(s.busy)body='<p class="note">Drafting…</p>';else if(s.editing)body=`<textarea id="ed3-${sec.id}" rows="6">${esc(text3(sec.id))}</textarea>`;else if(!s.status)body='<p class="note">Not drafted yet</p>';else if(s.human)body=`<p style="margin:0">${esc(s.text)}</p>`;else body=`<p style="margin:0">${s.sents.map(x=>`${esc(x.text)}${(x.src||[]).filter(k=>SRC3[k]).map(k=>`<button class="srcchip" data-src="${k}" title="${esc(SRC3[k].sec)}">${esc(SRC3[k].doc)} ${esc(SRC3[k].sec.split(" ")[2])}</button>`).join("")}`).join(" ")}</p>`;
+  const acts=locked||s.busy||!s.status?"":s.editing?`<button class="btn sm" data-save3="${sec.id}">Save edit</button>`:`<button class="btn sm ghost" data-edit3="${sec.id}">Edit</button>`;
   const rv=s.status==="review"?`<div class="panel" style="margin-top:10px;padding:12px"><b style="font-size:14px">Biostatistician review</b><br><label class="note" for="cm3-${sec.id}">Comment (needed to request changes)</label><input type="text" id="cm3-${sec.id}" placeholder="e.g. state the MMRM covariance structure">${st.s3err[sec.id]?'<p class="note" style="color:var(--bad);margin:4px 0 0">Add a comment to request changes</p>':""}<div class="acts"><button class="btn sm" data-ok3="${sec.id}">Approve</button><button class="btn sm ghost" data-chg3="${sec.id}">Request changes</button></div></div>`:"";
   const cm=s.status==="changes"&&s.comment?`<p class="note" style="margin:8px 0 0"><b>Biostatistician:</b> ${esc(s.comment)}</p>`:"";
   return `<div class="para${s.status==="approved"?" acc":""}"><div class="sec"><span>${sec.title}</span><span class="tag">${tag3[s.status]}</span></div>${body}${cm}${s.status&&!s.editing&&!s.busy?flagsHTML(f):""}${rv}<div class="acts">${acts}</div></div>`}).join("");
- const rev="";
  const doc=st.s3doc,pass=Object.entries(SRC3).filter(([k,v])=>v.doc===doc).map(([k,v])=>`<div class="passage" id="src3-${k}"><b>${esc(v.sec)}</b>${esc(v.t)}</div>`).join("");
  $("other").innerHTML=`<h2>Methods and study information</h2><p class="lede">${lede}</p><div class="grid"><div>
- <div class="bar"><button class="btn" data-draft3="all"${ids.every(i=>S3[i].status==="review"||S3[i].status==="approved")?" disabled":""}>Copilot draft all</button><button class="btn ghost" data-send3="1"${ready?"":" disabled"}>Send to Biostatistician</button></div>
- <p class="note">${esc(st.s3mode)}</p>${cards}${rev}</div>
- <aside class="panel"><h3>Sources</h3><div class="tabs" role="tablist"><button role="tab" data-doc3="Protocol" aria-selected="${doc==="Protocol"}">Protocol v3.0</button><button role="tab" data-doc3="SAP" aria-selected="${doc==="SAP"}">SAP v2.0</button></div>${pass}<p class="cap">Click a source tag in the draft to see its passage</p>
- <h3 style="margin-top:18px">Copilot here</h3><div class="ai">${S[2][3].map(a=>`<p>${esc(a)}</p>`).join("")}</div></aside></div>`}
+ <div class="bar"><button class="btn" data-draft3="all"${busy||ids.every(i=>S3[i].status==="review"||S3[i].status==="approved")?" disabled":""}>${busy?"Drafting…":any?"Redraft":"Draft with AI"}</button><button class="btn ghost" data-send3="1"${ready?"":" disabled"}>Send to Biostatistician</button></div>
+ <p class="note">${esc(st.s3mode)}</p>${cards}</div>
+ <aside class="panel"><h3>Sources</h3><div class="tabs" role="tablist"><button role="tab" data-doc3="Protocol" aria-selected="${doc==="Protocol"}">Protocol v3.0</button><button role="tab" data-doc3="SAP" aria-selected="${doc==="SAP"}">SAP v2.0</button></div>${pass}<p class="cap">Click a source tag in the draft to see its passage</p></aside></div>
+ ${nav(3,done3(),"Next","Unlocks after Biostatistician approval")}`}
 function prompt3(ids){const secs=SEC3.filter(s=>ids.includes(s.id));
  return `You draft CSR methods text (ICH E3 section 9) for a SYNTHETIC study, from protocol and SAP passages only.
 RULES
@@ -346,7 +370,7 @@ async function draft3(which){const ids=which==="all"?SEC3.map(s=>s.id).filter(i=
   ids.forEach(i=>{const sec=(o.sections||[]).find(x=>String(x.id)===i);if(!sec||!Array.isArray(sec.sentences))throw new Error("format");st.s3[i].sents=sec.sentences.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,src:Array.isArray(x.src)?x.src.map(String):[]}))});live=true}
  catch(e){ids.forEach(i=>st.s3[i].sents=EX3[i].map(x=>({...x})))}
  ids.forEach(i=>Object.assign(st.s3[i],{busy:false,status:"ai",human:false,editing:false}));st.s3mode=live?"":"Recorded example (live AI unavailable here)";
- log(live?"Copilot (Claude)":"Copilot (recorded example)",`Drafted ${ids.map(i=>"§"+i).join(", ")} from protocol and SAP`);stage3()}
+ log(live?"AI draft (Claude)":"AI draft (recorded example)",`Drafted ${ids.map(i=>"§"+i).join(", ")} from protocol and SAP`);stage3()}
 function hit3(k){st.s3doc=SRC3[k].doc;stage3();const el=document.getElementById("src3-"+k);if(el){el.classList.add("hit");el.scrollIntoView({block:"nearest",behavior:"smooth"});setTimeout(()=>el.classList.remove("hit"),2200)}}
 $("other").addEventListener("click",e=>{if(st.stage!==3)return;const b=e.target.closest("button");if(!b)return;const d=b.dataset,S3=st.s3;
  if(d.src){hit3(d.src);return}
@@ -370,87 +394,188 @@ function stage4(){const [tfl,sar]=pkg4(),rel=st.released;
  <div class="panel" style="margin-bottom:16px"><h3>Locked package from Stage 1</h3><ul class="chk"><li><span>${esc(tfl[0])}</span><span class="got">${esc(tfl[1])} · locked</span></li><li><span>${esc(sar[0])}</span><span class="got">${esc(sar[1])} · locked</span></li></ul></div>
  <div class="tabs" role="tablist">${[...T.map(t=>t.id),"SAR"].map(id=>`<button role="tab" data-t4="${id}" aria-selected="${st.t4===id}">${id==="SAR"?"SAR":"Table "+id}</button>`).join("")}</div>
  <div class="para">${table4(st.t4)}<p class="cap">Read-only · produced by Biostatistics' validated programs</p></div>
- </div><aside class="panel"><h3>TFL inventory</h3><div class="scroll"><table><thead><tr><th>TFL</th><th>Feeds CSR section</th></tr></thead><tbody>${inv}</tbody></table></div>
- <h3 style="margin-top:18px">Biostatistician action</h3>${rel?'<p class="lockd" style="margin:0">Released · Stage 5 drafting unlocked</p>':'<button class="btn" data-rel4="1">Release for results drafting</button>'}
- <h3 style="margin-top:18px">Copilot here</h3><div class="ai">${S[3][3].map(a=>`<p>${esc(a)}</p>`).join("")}</div></aside></div>`}
+ </div><aside class="panel"><h3>TFL inventory</h3><div class="scroll"><table><thead><tr><th>TFL</th><th>Feeds CSR section</th></tr></thead><tbody>${inv}</tbody></table></div></aside></div>
+ ${nav(4,true,rel?"Next":"Release and next")}`}
 $("other").addEventListener("click",e=>{if(st.stage!==4)return;const b=e.target.closest("button");if(!b)return;
- if(b.dataset.t4){st.t4=b.dataset.t4;stage4()}
- else if(b.dataset.rel4){st.released=true;const [tfl,sar]=pkg4();log("Biostatistician",`Released ${tfl[0]} (${tfl[1]}) and ${sar[0]} (${sar[1]}) for results drafting`);stage4()}});
+ if(b.dataset.t4){st.t4=b.dataset.t4;stage4()}});
 function gate5(){const g=$("go");if(!st.released){g.disabled=true;$("mode").textContent="Waiting for the Biostatistician to release TFLs in Stage 4"}else{g.disabled=false;if(/Waiting for the Biostatistician/.test($("mode").textContent))$("mode").textContent=""}}
 const DIG=["Primary: SBP change from baseline at Week 12 was [[sbp.lsm.v]] vs [[sbp.lsm.p]] mmHg; difference [[sbp.diff]] mmHg (95% CI [[sbp.lcl]], [[sbp.ucl]]).","Key secondary: DBP difference [[dbp.diff]] mmHg; SBP below 140 mmHg in [[ctl.v.pct]]% vs [[ctl.p.pct]]%.","Exploratory: Week 4 office SBP difference [[wk4.diff]] mmHg, nominal p, below the SAP's 5 mmHg relevance threshold.","Safety: any TEAE [[ae.any.v.pct]]% vs [[ae.any.p.pct]]%; dizziness [[dizz.v.pct]]% vs [[dizz.p.pct]]%; no deaths."];
 const chips=t=>esc(t).replace(/\[\[([^\]]+)\]\]/g,(a,k)=>`<span class="num">${esc(C[k.trim()]??a)}</span>`);
-st.s6={text:"",status:"",comment:"",err:false};
-function stage6(){const s=st.s6,locked=s.status==="review"||s.status==="approved";
- const f=s.text.trim()?checkHuman(s.text).filter(x=>x[0]==="fix"):[];
- const tag={"":"Writer drafting",review:"With Clinical Development",approved:"Approved",changes:"Changes requested"}[s.status];
- const lede=s.status==="approved"?"Approved by Clinical Development":s.status==="review"?"With Clinical Development for review":s.status==="changes"?"Changes requested by Clinical Development":"Writer drafts conclusions from the findings";
- const editor=locked?`<p style="margin:0;white-space:pre-wrap">${esc(s.text)}</p>`:`<label class="note" for="concl6">Writer only. Copilot does not draft conclusions.</label><textarea id="concl6" rows="7" placeholder="Write the discussion and overall conclusions">${esc(s.text)}</textarea>`;
- const rv=s.status==="review"?`<div class="panel" style="margin-top:10px;padding:12px"><b style="font-size:14px">Clinical Development review</b><br><label class="note" for="cm6">Comment (needed to request changes)</label><input type="text" id="cm6" placeholder="e.g. temper the Week 4 statement">${s.err?'<p class="note" style="color:var(--bad);margin:4px 0 0">Add a comment to request changes</p>':""}<div class="acts"><button class="btn sm" data-ok6="1">Approve</button><button class="btn sm ghost" data-chg6="1">Request changes</button></div></div>`:"";
- const cm=s.status==="changes"&&s.comment?`<p class="note" style="margin:8px 0 0"><b>Clinical Development:</b> ${esc(s.comment)}</p>`:"";
+function renderStatic(text){return text.split(/(\[\[[^\]]+\]\])/).map(seg=>{const m=seg.match(/^\[\[([^\]]+)\]\]$/);if(!m)return markNums(seg,false);const id=m[1].trim();return C[id]!==undefined?`<span class="num" title="${esc(LBL[id]||id)}">${esc(C[id])}</span>`:`<mark class="bad">${esc(seg)}</mark>`}).join("")}
+const SEC6=[{id:"2",title:"§2 Synopsis"},{id:"13",title:"§13 Discussion and overall conclusions"}];
+const EX6={"2":"CX-301 was a Phase III, randomised, double-blind, placebo-controlled study of Veltarin 20 mg once daily versus placebo in adults with essential hypertension. At Week 12, the LS mean change from baseline in seated SBP was [[sbp.lsm.v]] mmHg with Veltarin and [[sbp.lsm.p]] mmHg with placebo, a difference of [[sbp.diff]] mmHg (95% CI [[sbp.lcl]], [[sbp.ucl]]; p[[sbp.p]]). Within the fixed testing sequence, the DBP difference was [[dbp.diff]] mmHg (95% CI [[dbp.lcl]], [[dbp.ucl]]; p[[dbp.p]]). TEAEs were reported by [[ae.any.v.pct]]% of patients with Veltarin and [[ae.any.p.pct]]% with placebo, and no deaths were reported.",
+"13":"Veltarin 20 mg reduced seated SBP more than placebo at Week 12, with a between-group difference of [[sbp.diff]] mmHg (95% CI [[sbp.lcl]], [[sbp.ucl]]), which exceeds the 5 mmHg threshold pre-specified in the SAP. The DBP and BP control results were consistent with the primary endpoint. The Week 4 difference of [[wk4.diff]] mmHg (95% CI [[wk4.lcl]], [[wk4.ucl]]; nominal p[[wk4.p]]) was exploratory and below that threshold, so no conclusion is drawn about early onset of effect. Dizziness was more frequent with Veltarin than with placebo ([[dizz.v.pct]]% vs [[dizz.p.pct]]%), and no deaths were reported. Overall, the results demonstrate that Veltarin 20 mg lowers blood pressure in this population; its safety profile needs further characterisation in longer studies."};
+st.s6={busy:false,mode:"",err:{}};SEC6.forEach(s=>st.s6[s.id]={status:"",text:"",human:false,editing:false,comment:""});
+const tag6={"":"Not drafted",ai:"AI draft",edited:"Edited by writer",review:"With Clinical Development",approved:"Approved",changes:"Changes requested"};
+function flags6(id){const s=st.s6[id];return s.human?checkHuman(s.text):checkAI(s.text)}
+function done6(){return SEC6.every(s=>st.s6[s.id].status==="approved")}
+const AITIP="AI-generated draft. Conclusions are sensitive: check every statement against the results and edit before sending.";
+function stage6(){const S6=st.s6,ids=SEC6.map(s=>s.id);
+ const inRev=ids.some(i=>S6[i].status==="review"),any=ids.some(i=>S6[i].status),allOk=done6();
+ const ready=ids.every(i=>S6[i].status==="approved"||((S6[i].status==="ai"||S6[i].status==="edited")&&!S6[i].editing&&!flags6(i).some(f=>f[0]==="fix")))&&!allOk&&!inRev;
+ const lede=allOk?"Approved by Clinical Development":inRev?"With Clinical Development for review":ids.some(i=>S6[i].status==="changes")?"Changes requested by Clinical Development":"Draft with AI, edit, then send for review";
+ const cards=SEC6.map(sec=>{const s=S6[sec.id],locked=s.status==="review"||s.status==="approved";
+  let body;if(S6.busy)body='<p class="note">Drafting…</p>';else if(s.editing)body=`<textarea id="ed6-${sec.id}" rows="7">${esc(s.human?s.text:plain(s.text))}</textarea>`;else if(!s.status)body='<p class="note">Not drafted yet</p>';else body=`<p style="margin:0">${s.human?markNums(s.text,true):renderStatic(s.text)}</p>`;
+  const info=s.status&&!s.human?`<span class="aiinfo" tabindex="0" role="note" aria-label="${esc(AITIP)}">⚠ AI-generated<span class="tip">${esc(AITIP)}</span></span>`:"";
+  const acts=locked||S6.busy||!s.status?"":s.editing?`<button class="btn sm" data-save6="${sec.id}">Save edit</button>`:`<button class="btn sm ghost" data-edit6="${sec.id}">Edit</button>`;
+  const rv=s.status==="review"?`<div class="panel" style="margin-top:10px;padding:12px"><b style="font-size:14px">Clinical Development review</b><br><label class="note" for="cm6-${sec.id}">Comment (needed to request changes)</label><input type="text" id="cm6-${sec.id}" placeholder="e.g. temper the overall conclusion">${S6.err[sec.id]?'<p class="note" style="color:var(--bad);margin:4px 0 0">Add a comment to request changes</p>':""}<div class="acts"><button class="btn sm" data-ok6="${sec.id}">Approve</button><button class="btn sm ghost" data-chg6="${sec.id}">Request changes</button></div></div>`:"";
+  const cm=s.status==="changes"&&s.comment?`<p class="note" style="margin:8px 0 0"><b>Clinical Development:</b> ${esc(s.comment)}</p>`:"";
+  return `<div class="para${s.status==="approved"?" acc":""}"><div class="sec"><span>${sec.title}</span><span class="tag">${tag6[s.status]}</span>${info}</div>${body}${cm}${s.status&&!s.editing&&!S6.busy?flagsHTML(flags6(sec.id)):""}${rv}<div class="acts">${acts}</div></div>`}).join("");
  $("other").innerHTML=`<h2>Synopsis and conclusions</h2><p class="lede">${lede}</p><div class="grid"><div>
- <div class="para${s.status==="approved"?" acc":""}"><div class="sec"><span>§13 Discussion and overall conclusions</span><span class="tag">${tag}</span></div>${editor}${cm}<div id="f6">${f.length?flagsHTML(f):""}</div>${rv}
- ${locked?"":`<div class="acts"><button class="btn" data-send6="1"${s.text.trim()&&!f.length?"":" disabled"}>Send to Clinical Development</button></div>`}</div>
- </div><aside class="panel"><h3>Findings digest</h3><ul class="flags" style="margin-top:0">${DIG.map(d=>`<li>${chips(d)}</li>`).join("")}</ul><p class="cap">Summarised by Copilot from the results sections</p>
- <h3 style="margin-top:18px">Copilot here</h3><div class="ai">${S[5][3].map(a=>`<p>${esc(a)}</p>`).join("")}</div></aside></div>`}
-$("other").addEventListener("input",e=>{if(st.stage===6&&e.target.id==="concl6"){st.s6.text=e.target.value;const b=document.querySelector('[data-send6]');const f=checkHuman(st.s6.text).filter(x=>x[0]==="fix");if(b)b.disabled=!st.s6.text.trim()||f.length>0;$("f6").innerHTML=f.length?flagsHTML(f):""}});
-$("other").addEventListener("click",e=>{if(st.stage!==6)return;const b=e.target.closest("button");if(!b)return;const s=st.s6;
- if(b.dataset.send6){const t=$("concl6");if(t)s.text=t.value;if(!s.text.trim()||checkHuman(s.text).some(x=>x[0]==="fix")){stage6();return}s.status="review";s.comment="";log("Medical Writer","Sent §13 conclusions to Clinical Development for review")}
- else if(b.dataset.ok6){s.status="approved";s.err=false;log("Clinical Development","Approved §13 conclusions")}
- else if(b.dataset.chg6){const c=$("cm6").value.trim();if(!c)s.err=true;else{s.err=false;s.status="changes";s.comment=c;log("Clinical Development",`Requested changes to §13: ${c}`)}}
+ <div class="bar"><button class="btn" data-draft6="1"${S6.busy||inRev||allOk||ids.every(i=>["review","approved"].includes(S6[i].status))?" disabled":""}>${S6.busy?"Drafting…":any?"Redraft":"Draft with AI"}</button><button class="btn ghost" data-send6="1"${ready?"":" disabled"}>Send to Clinical Development</button></div>
+ <p class="note">${esc(S6.mode)}</p>${cards}
+ </div><aside class="panel"><h3>Findings from the results</h3><ul class="flags" style="margin-top:0">${DIG.map(d=>`<li>${chips(d)}</li>`).join("")}</ul><p class="cap">Every figure comes from the released TFLs</p></aside></div>
+ ${nav(6,allOk,"Next","Unlocks after Clinical Development approval")}`}
+function resultsText(){return st.paras.map(p=>`${p.section}: ${p.human?p.text:plain(p.text)}`).join("\n")}
+function prompt6(){return `You draft two sections of a Clinical Study Report for a SYNTHETIC study (Veltarin 20 mg vs placebo, Phase III, essential hypertension): ICH E3 section 2 Synopsis and section 13 Discussion and overall conclusions.
+RULES
+1. Never type a digit for a result. Write every result value as a token [[cell-id]] from CELLS (signs and "<" included, so write "p[[sbp.p]]"). "Week 12", "95% CI" and "5 mmHg threshold" are allowed.
+2. Follow the SAR: fixed testing sequence for the primary and two key secondary endpoints; exploratory results are nominal and must be called "nominal"; the SAP's clinical relevance threshold is a 5 mmHg SBP difference.
+3. Conclusions must stay within the results. Give the estimate and 95% CI tokens next to any p-value token.
+4. Return only JSON: {"sections":[{"id":"2","text":"..."},{"id":"13","text":"..."}]}, each 3 to 5 sentences.
+SAR
+${SAR}
+RESULTS SECTIONS
+${resultsText()||"(not drafted yet)"}
+CELLS
+${cellList()}`}
+async function draft6(){const S6=st.s6,ids=SEC6.map(s=>s.id).filter(i=>!["review","approved"].includes(S6[i].status));S6.busy=true;stage6();let live=false,out={};
+ try{if(!sample)throw {code:"none"};const r=await sample(prompt6(),{modelTier:"default"});const t=r.text,a=t.indexOf("{"),b=t.lastIndexOf("}");const o=JSON.parse(t.slice(a,b+1));
+  ids.forEach(i=>{const sec=(o.sections||[]).find(x=>String(x.id)===i);if(!sec||typeof sec.text!=="string")throw new Error("format");out[i]=sec.text});live=true}
+ catch(e){ids.forEach(i=>out[i]=EX6[i])}
+ ids.forEach(i=>Object.assign(S6[i],{text:out[i],status:"ai",human:false,editing:false}));S6.busy=false;S6.mode=live?"":"Recorded example (live AI unavailable here)";
+ log(live?"AI draft (Claude)":"AI draft (recorded example)",`Drafted ${ids.map(i=>"§"+i).join(" and ")} from the results and the SAR`);stage6()}
+$("other").addEventListener("click",e=>{if(st.stage!==6)return;const b=e.target.closest("button");if(!b)return;const d=b.dataset,S6=st.s6;
+ if(d.draft6){draft6();return}
+ if(d.edit6){S6[d.edit6].editing=true}
+ else if(d.save6){const s=S6[d.save6];s.text=$("ed6-"+d.save6).value;s.human=true;s.editing=false;s.status="edited";log("Medical Writer",`Edited §${d.save6}; numbers rechecked against TFLs`)}
+ else if(d.send6){const L=SEC6.map(s=>s.id).filter(i=>S6[i].status!=="approved");L.forEach(i=>{S6[i].status="review";S6[i].comment=""});log("Medical Writer",`Sent ${L.map(i=>"§"+i).join(" and ")} to Clinical Development for review`)}
+ else if(d.ok6){S6[d.ok6].status="approved";S6.err[d.ok6]=false;log("Clinical Development",`Approved §${d.ok6}`);if(done6()){log("System","§2 and §13 approved; Stage 7 unlocked");renderRail()}}
+ else if(d.chg6){const c=$("cm6-"+d.chg6).value.trim();if(!c)S6.err[d.chg6]=true;else{S6.err[d.chg6]=false;S6[d.chg6].status="changes";S6[d.chg6].comment=c;log("Clinical Development",`Requested changes to §${d.chg6}: ${c}`)}}
  stage6()});
-const F7=[{id:"num",lvl:"fix",t:"Number mismatch: §2 Synopsis says dizziness 7.2%; §12.2.2 and Table 14.3.2 say 7.1%",fix:"Use 7.1% in §2"},
-{id:"ref",lvl:"fix",t:"Broken reference: §11.4.1.2 cites Table 14.2.3, which does not exist",fix:"Change to Table 14.2.2"},
-{id:"cite",lvl:"review",t:"Table 14.1.1 (disposition) is not cited in any section",fix:"Cite in §10.1"}];
-const C7=[{id:"c1",sec:"§11.4.1.3 Exploratory endpoint",who:"Clinical Development",t:"Present the Week 4 result as early onset of effect",grp:"wk4"},
-{id:"c2",sec:"§11.4.1.3 Exploratory endpoint",who:"Biostatistician",t:"Keep Week 4 descriptive: exploratory, nominal p, below the 5 mmHg threshold",grp:"wk4"},
-{id:"c3",sec:"§12.2 Adverse events",who:"Regulatory Affairs",t:"State the MedDRA version used for coding"},
-{id:"c4",sec:"§11.4.1.1 Primary endpoint",who:"Biostatistician",t:"Report LS means with their standard errors"}];
 const R7=["Medical Writer","Biostatistician","Regulatory Affairs","Clinical Development"];
-st.s7={checked:false,f:{},c:{}};
-function stage7(){const s=st.s7,openF=F7.filter(f=>!s.f[f.id]).length,openC=C7.filter(c=>c.id!=="c2"&&!s.c[c.id]).length,ready=s.checked&&!openF&&!openC;
- const lede=!s.checked?"Run the consistency check, then resolve comments":ready?"All issues resolved · ready for sign-off in Stage 8":`${openF+openC} item(s) to resolve`;
- const find=!s.checked?'<p class="note" style="margin:0">Checks numbers and table references across the whole CSR</p>':F7.map(f=>`<div class="fit" style="border-left-color:${f.lvl==="fix"?"var(--bad)":"var(--g)"}">${esc(f.t)}<div class="acts">${s.f[f.id]?`<span class="lockd">${esc(s.f[f.id])}</span>`:`<button class="btn sm" data-f7="${f.id}" data-v="Fixed: ${esc(f.fix)}">${esc(f.fix)}</button><button class="btn sm ghost" data-f7="${f.id}" data-v="Dismissed by writer">Dismiss</button>`}</div></div>`).join("");
- const wk=C7.filter(c=>c.grp==="wk4"),conflict=!s.c.c1;
- const cmts=C7.filter(c=>!c.grp).map(c=>`<div class="fit"><b>${esc(c.sec)}</b> · ${esc(c.who)}<br>${esc(c.t)}<div class="acts">${s.c[c.id]?`<span class="lockd">${esc(s.c[c.id])}</span>`:`<button class="btn sm" data-c7="${c.id}" data-v="Resolved by writer">Mark resolved</button>`}</div></div>`).join("");
- const conf=`<div class="fit" style="border-left-color:${conflict?"var(--bad)":"var(--g)"}"><b>${esc(wk[0].sec)}</b>${conflict?' · <span class="miss">Conflicting comments</span>':""}${wk.map(c=>`<br><span class="note">${esc(c.who)}:</span> ${esc(c.t)}`).join("")}<div class="acts">${s.c.c1?`<span class="lockd">${esc(s.c.c1)}</span>`:`<button class="btn sm" data-cf7="Followed Biostatistician">Follow Biostatistician</button><button class="btn sm ghost" data-cf7="Followed Clinical Development">Follow Clinical Development</button>`}</div></div>`;
- $("other").innerHTML=`<h2>Review and QC</h2><p class="lede">${lede}</p><div class="grid"><div>
- <div class="panel" style="margin-bottom:16px"><div class="bar" style="margin-bottom:8px"><h3 style="margin:0;flex:1">Copilot consistency check</h3>${s.checked?"":'<button class="btn sm" data-run7="1">Run check</button>'}</div>${find}</div>
- <h3>Reviewer comments</h3>${conf}${cmts}
- </div><aside class="panel"><h3>Copilot here</h3><div class="ai">${S[6][3].map(a=>`<p>${esc(a)}</p>`).join("")}</div></aside></div>`}
+const ABBR={AE:"Adverse event",BP:"Blood pressure",CI:"Confidence interval",DBP:"Diastolic blood pressure",eGFR:"Estimated glomerular filtration rate",FAS:"Full analysis set",LS:"Least squares",MMRM:"Mixed model for repeated measures",OR:"Odds ratio",SAP:"Statistical analysis plan",SAR:"Statistical analysis report",SBP:"Systolic blood pressure",TEAE:"Treatment-emergent adverse event"};
+const TABFOR=[[/11\.4\.1\.1/,"14.2.1"],[/11\.4\.1\.[23]/,"14.2.2"],[/12\.2\.1/,"14.3.1"],[/12\.2\.2/,"14.3.2"]];
+st.abbr=new Set();st.cites=new Set();st.s7={checked:false,items:[],res:{},dismissed:{}};
+function bodyTexts(){const out=[];
+ SEC3.forEach(s=>{if(st.s3[s.id].status)out.push({ref:"s3:"+s.id,label:"§"+s.id,text:text3(s.id)})});
+ st.paras.forEach((p,i)=>out.push({ref:"p:"+i,label:"§"+p.section.split(" ")[0],text:p.human?p.text:plain(p.text)}));
+ SEC6.forEach(s=>{const x=st.s6[s.id];if(x.status)out.push({ref:"s6:"+s.id,label:"§"+s.id,text:x.human?x.text:plain(x.text)})});return out}
+function replaceIn(ref,from,to){const [k,id]=ref.split(":");
+ if(k==="s3"){const s=st.s3[id];if(s.human)s.text=s.text.split(from).join(to);else s.sents.forEach(x=>x.text=x.text.split(from).join(to))}
+ if(k==="p"){const p=st.paras[+id];p.text=p.text.split(from).join(to)}
+ if(k==="s6"){const s=st.s6[id];s.text=s.text.split(from).join(to)}}
+function runChecks(){const items=[],texts=bodyTexts(),tid=t=>t.id.replace(/\./g,"\\.");
+ texts.forEach(x=>{for(const m of x.text.matchAll(/Table\s+(\d+\.\d+\.\d+)/g)){if(T.some(t=>t.id===m[1]))continue;const g=(TABFOR.find(([r])=>r.test(x.label))||[])[1]||"";
+  items.push({id:`ref:${x.ref}:${m[1]}`,lvl:"fix",t:`Broken reference: ${x.label} cites Table ${m[1]}, which does not exist`,fix:g?`Change to Table ${g}`:"",act:{type:"ref",ref:x.ref,from:"Table "+m[1],to:"Table "+g}})}});
+ const all=texts.map(x=>x.text).join(" ")+[...st.cites].map(c=>" Table "+c).join("");
+ T.forEach(t=>{if(!new RegExp("Table\\s+"+tid(t)+"(?!\\d)").test(all))items.push({id:"cite:"+t.id,lvl:"review",t:`Table ${t.id} (${t.title.split(/[:(]/)[0].trim().toLowerCase()}) is not cited in any section`,fix:`Cite in ${FEEDS[t.id]}`,act:{type:"cite",table:t.id}})});
+ const used=Object.keys(ABBR).filter(k=>!st.abbr.has(k)&&new RegExp(`\\b${k}s?\\b`).test(all));
+ if(used.length)items.push({id:"abbr:"+used.join(","),lvl:"review",t:`Abbreviations used but not listed in §4: ${used.join(", ")}`,fix:"Add to §4 List of abbreviations",act:{type:"abbr",list:used}});
+ const syn=texts.find(x=>x.ref==="s6:2");if(syn){const res=new Set(texts.filter(x=>x.ref.startsWith("p:")).flatMap(x=>strays(x.text).map(n=>n.t)));const extra=[...new Set(strays(syn.text).map(n=>n.t))].filter(n=>!res.has(n));
+  if(extra.length)items.push({id:"syn:"+extra.join(","),lvl:"fix",t:`§2 Synopsis reports figures not found in §11–12: ${extra.join(", ")}`,fix:"",act:{type:"none"}})}
+ return items}
+function done7(){const s=st.s7;return s.checked&&s.items.every(i=>s.res[i.id])}
+function stage7(){const s=st.s7,open=s.items.filter(i=>!s.res[i.id]).length;
+ const lede=!s.checked?"Run the consistency check across the whole CSR":!s.items.length?"No issues found · ready for sign-off in Stage 8":open?`${open} finding(s) to resolve`:"All findings resolved · ready for sign-off in Stage 8";
+ const find=!s.checked?'<p class="note" style="margin:0">Checks table references, uncited tables, abbreviations and synopsis figures across the drafted sections</p>':!s.items.length?'<p class="lockd" style="margin:0">No issues found</p>':s.items.map(f=>`<div class="fit" style="border-left-color:${f.lvl==="fix"?"var(--bad)":"var(--g)"}">${esc(f.t)}<div class="acts">${s.res[f.id]?`<span class="lockd">${esc(s.res[f.id])}</span>`:`${f.fix?`<button class="btn sm" data-f7="${esc(f.id)}">${esc(f.fix)}</button>`:""}<button class="btn sm ghost" data-d7="${esc(f.id)}">Dismiss</button>`}</div></div>`).join("");
+ $("other").innerHTML=`<h2>Review &amp; Quality Check</h2><p class="lede">${lede}</p>
+ <div class="bar"><button class="btn ghost" data-dl="1">Download CSR (.docx)</button><span class="note" id="dlnote"></span></div>
+ <div class="panel" style="max-width:880px"><div class="bar" style="margin-bottom:8px"><h3 style="margin:0;flex:1">Consistency check</h3><button class="btn sm" data-run7="1">${s.checked?"Re-run check":"Run check"}</button></div>${find}</div>
+ ${nav(7,done7(),"Next","Unlocks when every finding is fixed or dismissed")}`}
 $("other").addEventListener("click",e=>{if(st.stage!==7)return;const b=e.target.closest("button");if(!b)return;const s=st.s7,d=b.dataset;
- if(d.run7){s.checked=true;log("Copilot check","Ran cross-document consistency and reference check: 3 findings")}
- else if(d.f7){s.f[d.f7]=d.v;log("Medical Writer",`${F7.find(f=>f.id===d.f7).t.split(":")[0]}: ${d.v.toLowerCase()}`)}
- else if(d.cf7){s.c.c1=s.c.c2=d.cf7;log("Medical Writer",`Resolved conflicting comments on §11.4.1.3: ${d.cf7.toLowerCase()}`)}
- else if(d.c7){s.c[d.c7]=d.v;const c=C7.find(x=>x.id===d.c7);log("Medical Writer",`Resolved ${c.who} comment on ${c.sec}`)}
- stage7()});
+ if(d.dl){downloadDocx();return}
+ if(d.run7){s.items=runChecks();s.res={};s.items.forEach(i=>{if(s.dismissed[i.id])s.res[i.id]="Dismissed by writer"});s.checked=true;log("Consistency check",`Checked the whole CSR: ${s.items.length} finding(s)`)}
+ else if(d.f7){const f=s.items.find(i=>i.id===d.f7),a=f.act;
+  if(a.type==="ref")replaceIn(a.ref,a.from,a.to);if(a.type==="cite")st.cites.add(a.table);if(a.type==="abbr")a.list.forEach(k=>st.abbr.add(k));
+  s.res[f.id]="Fixed: "+f.fix;log("Medical Writer",`${f.t.split(":")[0]}: ${f.fix.toLowerCase()}`)}
+ else if(d.d7){s.res[d.d7]="Dismissed by writer";s.dismissed[d.d7]=true;log("Medical Writer",`Dismissed: ${s.items.find(i=>i.id===d.d7).t}`)}
+ if(done7())renderRail();stage7()});
 st.s8={sign:{},handed:false};
-function qc7(){const s=st.s7;return s.checked&&F7.every(f=>s.f[f.id])&&C7.every(c=>c.id==="c2"||s.c[c.id])}
-function stage8(){const s=st.s8,qc=qc7(),n=R7.filter(r=>s.sign[r]).length,all=n===R7.length;
- const lede=s.handed?"Handed over to Regulatory Affairs":all?"Signed off by all reviewers · ready to hand over":!qc?"Complete Review and QC in Stage 7 first":`${n} of ${R7.length} reviewers signed off`;
+function stage8(){const s=st.s8,qc=done7(),n=R7.filter(r=>s.sign[r]).length,all=n===R7.length;
+ const lede=s.handed?"Handed over to Regulatory Affairs":all?"Signed off by all reviewers · ready to hand over":!qc?"Complete Review & Quality Check in Stage 7 first":`${n} of ${R7.length} reviewers signed off`;
  const row=(t,ok,v)=>`<tr><td>${t}</td><td>${ok?v:`<b>${v}</b>`}</td></tr>`;
  const sign=R7.map(r=>`<li><span>${r}${r==="Biostatistician"?' <span class="note">(mandatory)</span>':""}</span>${s.sign[r]?'<span class="got">Signed off</span>':`<button class="btn sm" data-s8="${r}"${qc&&!s.handed?"":" disabled"}>Sign off</button>`}</li>`).join("");
- $("other").innerHTML=`<h2>Sign-off and handover</h2><p class="lede">${lede}</p><div class="grid"><div>
- <div class="scroll"><table><thead><tr><th>Completeness check (ICH E3 §1–16)</th><th>Status</th></tr></thead><tbody>${row("All sections present",true,"Complete")}${row("Numbers and cross-references",qc,qc?"Resolved in Stage 7":"Open items in Stage 7")}${row("Reviewer comments",qc,qc?"All resolved":"Open items in Stage 7")}${row("Reviewer sign-off",all,`${n} of ${R7.length}`)}</tbody></table></div>
- <h3 style="margin-top:18px">Sign-off</h3><ul class="chk">${sign}</ul>${qc?"":'<p class="cap">Unlocks when Review and QC is complete</p>'}
- <div class="bar" style="margin-top:12px">${s.handed?'<span class="lockd">Handed over to Regulatory Affairs</span>':`<button class="btn" data-h8="1"${all?"":" disabled"}>Hand over to Regulatory Affairs</button>${all?"":'<span class="note">After all four sign-offs</span>'}`}</div>
- </div><aside class="panel"><h3>Copilot here</h3><div class="ai">${S[7][3].map(a=>`<p>${esc(a)}</p>`).join("")}</div></aside></div>`}
+ $("other").innerHTML=`<h2>Sign-off and handover</h2><p class="lede">${lede}</p><div style="max-width:760px">
+ <div class="scroll"><table><thead><tr><th>Completeness check (ICH E3 §1–16)</th><th>Status</th></tr></thead><tbody>${row("CSR structure (§1–16)",true,"In place")}${row("Numbers and cross-references",qc,qc?"Resolved in Stage 7":"Open items in Stage 7")}${row("Reviewer sign-off",all,`${n} of ${R7.length}`)}</tbody></table></div>
+ <h3 style="margin-top:18px">Sign-off</h3><ul class="chk">${sign}</ul>${qc?"":'<p class="cap">Unlocks when Review &amp; Quality Check is complete</p>'}
+ <div class="nav">${s.handed?'<span class="lockd">Handed over to Regulatory Affairs</span>':`${all?"":'<span class="note">After all four sign-offs</span>'}<button class="btn" data-h8="1"${all?"":" disabled"}>Hand over to Regulatory Affairs</button>`}</div></div>`}
 $("other").addEventListener("click",e=>{if(st.stage!==8)return;const b=e.target.closest("button");if(!b)return;const s=st.s8,d=b.dataset;
  if(d.s8){s.sign[d.s8]=true;log(d.s8,"Signed off the CSR");if(R7.every(r=>s.sign[r]))log("System","All reviewers signed off; ready for handover")}
  else if(d.h8){s.handed=true;log("Medical Writer","Handed over the final CSR to Regulatory Affairs")}
  stage8()});
-function show(n){st.stage=n;renderRail();$("s5").classList.toggle("hide",n!==5);$("other").classList.toggle("hide",n===5);
- if(n===1){stage1();return}
- if(n===2){stage2();return}
- if(n===3){stage3();return}
- if(n===4){stage4();return}
- if(n===6){stage6();return}
- if(n===7){stage7();return}
- if(n===8){stage8();return}
- if(n===5)gate5();
- if(n!==5){const [name,who,body,ai]=S[n-1];$("other").innerHTML=`<h2>${esc(name)}</h2><div class="grid" style="margin-top:14px"><div>${body}</div><aside class="panel ai"><h3>Copilot here</h3>${ai.map(a=>`<p>${esc(a)}</p>`).join("")}</aside></div>`}}
-$("rail").addEventListener("click",e=>{const b=e.target.closest("[data-n]");if(b)show(+b.dataset.n)});
-renderSrc();renderParas();log("System","Loaded synthetic study CX-301");gate5();show(1);
+const FEEDP={"14.2.1":/^11\.4\.1\.1/,"14.2.2":/^11\.4\.1\.2/,"14.3.1":/^12\.2\.1/,"14.3.2":/^12\.2\.2/};
+const SHELLTXT="In the CSR shell; not drafted in this prototype.";
+function stLabel(x){return {ai:"AI draft",edited:"Edited",review:"In review",approved:"Approved",changes:"Changes requested"}[x]||""}
+function docModel(){const B=[],h1=t=>B.push({k:"h1",t}),h2=(t,s)=>B.push({k:"h2",t,s}),p=t=>B.push({k:"p",t}),ph=t=>B.push({k:"ph",t});
+ const date=new Date().toLocaleDateString([],{day:"numeric",month:"long",year:"numeric"});
+ B.push({k:"title",t:"Clinical Study Report"});p("Study CX-301: Veltarin 20 mg versus placebo in adults with essential hypertension (Phase III, dummy data)");p(`Template: ${st.tpl} · Draft generated ${date}`);
+ const heads=["1 Title page","2 Synopsis","3 Table of contents","4 List of abbreviations and definitions of terms","5 Ethics","6 Investigators and study administrative structure","7 Introduction","8 Study objectives","9 Investigational plan","10 Study patients","11 Efficacy evaluation","12 Safety evaluation","13 Discussion and overall conclusions","14 Tables, figures and graphs referred to but not included in the text","15 Reference list","16 Appendices"];
+ const s6=id=>{const x=st.s6[id];return x.status?{t:x.human?x.text:plain(x.text),s:stLabel(x.status)}:null};
+ h1(heads[0]);ph("Title page details are taken from the protocol in the CSR shell.");
+ const syn=s6("2");B.push({k:"h1",t:heads[1],s:syn&&syn.s});syn?p(syn.t):ph("Drafted in Stage 6.");
+ h1(heads[2]);heads.forEach(t=>p(t));
+ h1(heads[3]);st.abbr.size?[...st.abbr].sort((a,b)=>a.localeCompare(b)).forEach(k=>p(`${k}: ${ABBR[k]}`)):ph("Built by the consistency check in Stage 7.");
+ heads.slice(4,8).forEach(t=>{h1(t);ph(SHELLTXT)});
+ h1(heads[8]);SEC3.forEach(s=>{const x=st.s3[s.id];h2(s.title.replace("§",""),stLabel(x.status));x.status?p(text3(s.id)):ph("Drafted in Stage 3.")});
+ h1(heads[9]);h2("10.1 Disposition of patients");st.cites.has("14.1.1")?p("Patient disposition is summarised in Table 14.1.1."):ph(SHELLTXT);
+ [["11",heads[10]],["12",heads[11]]].forEach(([n,t])=>{h1(t);const L=st.paras.filter(x=>x.section.startsWith(n+"."));if(!L.length){ph("Drafted in Stage 5.");return}
+  L.forEach(x=>{h2(x.section,stLabel(x.status));let txt=x.human?x.text:plain(x.text);Object.entries(FEEDP).forEach(([tb,r])=>{if(r.test(x.section)&&st.cites.has(tb))txt+=` See Table ${tb}.`});p(txt)})});
+ const con=s6("13");B.push({k:"h1",t:heads[12],s:con&&con.s});con?p(con.t):ph("Drafted in Stage 6.");
+ h1(heads[13]);T.forEach(t=>{h2(`Table ${t.id}. ${t.title}`);B.push({k:"table",head:t.head,rows:t.rows.map(r=>r.map(c=>c.replace(/\{([^}]+)\}/g,(a,k)=>C[k])))})});
+ h1(heads[14]);ph(SHELLTXT);
+ h1(heads[15]);h2("16.1 Study information");const F=st.files.filter(f=>!isDup(f));F.length?F.forEach(f=>p(`${f.type}: ${f.name}${f.ver?" ("+f.ver+")":""}`)):ph("Source documents are added in Stage 1.");
+ return B}
+function docHTML(B){return B.map(b=>b.k==="title"?`<h3 style="font-size:24px;margin:16px 0 6px">${esc(b.t)}</h3>`:b.k==="h1"?`<h4>${esc(b.t)}${b.s?`<span class="st">${esc(b.s)}</span>`:""}</h4>`:b.k==="h2"?`<h5>${esc(b.t)}${b.s?`<span class="st">${esc(b.s)}</span>`:""}</h5>`:b.k==="ph"?`<p class="ph">${esc(b.t)}</p>`:b.k==="table"?`<div class="scroll"><table><thead><tr>${b.head.map((h,i)=>`<th class="${i?"n":""}">${esc(h)}</th>`).join("")}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?"n":""}">${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:`<p>${esc(b.t)}</p>`).join("")}
+let lastFocus=null;
+function openPreview(){lastFocus=document.activeElement;const d=$("drawer");
+ d.innerHTML=`<div class="dh"><h3 id="dwT">CSR preview <span class="note" style="font-weight:500">· draft so far</span></h3><button class="btn sm ghost" id="dwClose">Close</button></div><div class="db doc">${docHTML(docModel())}</div>`;
+ d.classList.remove("hide");$("dwClose").focus();$("dwClose").addEventListener("click",closePreview)}
+function closePreview(){$("drawer").classList.add("hide");$("drawer").innerHTML="";if(lastFocus)lastFocus.focus()}
+$("prevBtn").addEventListener("click",openPreview);
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("modal").classList.contains("hide"))closeModal();else if(!$("drawer").classList.contains("hide"))closePreview()});
+/* .docx writer: minimal WordprocessingML package in a stored zip */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+ files.forEach(f=>{const name=enc.encode(f.name),data=enc.encode(f.data),crc=crc32(data),h=new DataView(new ArrayBuffer(30));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,0,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,name.length,true);h.setUint16(28,0,true);
+  parts.push(new Uint8Array(h.buffer),name,data);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,0,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,name.length,true);c.setUint32(42,off,true);
+  cen.push(new Uint8Array(c.buffer),name);off+=30+name.length+data.length});
+ const csize=cen.reduce((a,x)=>a+x.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,csize,true);e.setUint32(16,off,true);
+ const all=[...parts,...cen,new Uint8Array(e.buffer)],out=new Uint8Array(all.reduce((a,x)=>a+x.length,0));let p=0;all.forEach(x=>{out.set(x,p);p+=x.length});return out}
+const xe=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function wp(t,style,o={}){return `<w:p>${style?`<w:pPr><w:pStyle w:val="${style}"/></w:pPr>`:""}<w:r>${o.i||o.b?`<w:rPr>${o.b?"<w:b/>":""}${o.i?'<w:i/><w:color w:val="666666"/>':""}</w:rPr>`:""}<w:t xml:space="preserve">${xe(t)}</w:t></w:r></w:p>`}
+function wtable(head,rows){const n=head.length,w=Math.floor(9000/n),cell=(t,b)=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${wp(t,"",{b})}</w:tc>`;
+ const bd=["top","left","bottom","right","insideH","insideV"].map(k=>`<w:${k} w:val="single" w:sz="4" w:space="0" w:color="999999"/>`).join("");
+ return `<w:tbl><w:tblPr><w:tblW w:w="${w*n}" w:type="dxa"/><w:tblBorders>${bd}</w:tblBorders></w:tblPr><w:tblGrid>${head.map(()=>`<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid><w:tr>${head.map(h=>cell(h,true)).join("")}</w:tr>${rows.map(r=>`<w:tr>${r.map(c=>cell(c,false)).join("")}</w:tr>`).join("")}</w:tbl>${wp("")}`}
+function buildDocx(B){const body=B.map(b=>b.k==="title"?wp(b.t,"Title"):b.k==="h1"?wp(b.t,"Heading1"):b.k==="h2"?wp(b.t,"Heading2"):b.k==="ph"?wp(b.t,"",{i:true}):b.k==="table"?wtable(b.head,b.rows):wp(b.t)).join("");
+ const W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+ const sty=(id,name,sz,extra="")=>`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/>${extra}</w:pPr><w:rPr><w:b/><w:color w:val="1E6B4A"/><w:sz w:val="${sz}"/></w:rPr></w:style>`;
+ return zip([
+ {name:"[Content_Types].xml",data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'},
+ {name:"_rels/.rels",data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+ {name:"word/_rels/document.xml.rels",data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+ {name:"word/styles.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${sty("Title","Title",44)}${sty("Heading1","heading 1",30,'<w:outlineLvl w:val="0"/>')}${sty("Heading2","heading 2",24,'<w:outlineLvl w:val="1"/>')}</w:styles>`},
+ {name:"word/document.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`}])}
+let dl=null;
+async function downloadDocx(){const note=$("dlnote"),name="CX-301_CSR_draft.docx",blob=new Blob([buildDocx(docModel())],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+ const say=t=>{if(note)note.textContent=t};
+ if(dl){try{await dl.save({filename:name,data:blob});say("Saved "+name);log("Medical Writer","Downloaded the CSR draft (.docx)")}catch(e){say(e&&e.code==="declined"?"Download cancelled":e&&e.code==="rate_limited"?"A download is already open; try again":"Download isn't available in this view")}return}
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);say("Downloading "+name);log("Medical Writer","Downloaded the CSR draft (.docx)")}
+$("other").addEventListener("click",e=>{const b=e.target.closest("[data-next]");if(!b||b.disabled)return;const n=+b.dataset.next;
+ if(n===2&&!st.locked){st.locked=true;log("Medical Writer",`Locked CSR shell (${st.tpl})`)}
+ if(n===4&&!st.released){st.released=true;const [tfl,sar]=pkg4();log("Biostatistician",`Released ${tfl[0]} (${tfl[1]}) and ${sar[0]} (${sar[1]}) for results drafting`)}
+ show(n+1)});
+function show(n){if(lockedStage(n))return;st.stage=n;renderRail();$("s5").classList.toggle("hide",n!==5);$("other").classList.toggle("hide",n===5);
+ [null,stage1,stage2,stage3,stage4,null,stage6,stage7,stage8][n]?.();
+ if(n===5){gate5();renderParas()}
+ window.scrollTo({top:0})}
+$("rail").addEventListener("click",e=>{const b=e.target.closest("[data-n]");if(b&&!b.disabled)show(+b.dataset.n)});
+renderSrc();renderParas();log("System","Loaded study CX-301 (dummy data)");gate5();show(1);
 window.claude?.use?.("sample").then(s=>{sample=s}).catch(()=>{sample=null});
+window.claude?.use?.("downloads").then(d=>{dl=d}).catch(()=>{dl=null});
 }
 </script>
 </body>
